@@ -8,11 +8,13 @@ chrome=/usr/bin/google-chrome-stable
 # BOX_CHROME_PROFILE gives a window its own Chrome process (own profile). Two --app windows in
 # one process ignore the second window's --window-position, so each phone uses its own.
 profile="${BOX_CHROME_PROFILE:-${HOME}/.desktop/chrome}"
-# First run only: use the window manager's title bar instead of Chrome's own, so Chrome
-# gets the same traffic-light buttons as every other window.
+# First run only: Chrome draws its own title bar (the tabs sit in it, one row, as on macOS) and takes
+# its window buttons from the GTK theme (extensions.theme.system_theme=1, "GTK" in Chrome's settings):
+# MacLike's traffic lights, on the left per /etc/gtk-3.0/settings.ini. Without system_theme Chrome
+# draws its own grey buttons.
 if [ ! -e "${profile}/Default/Preferences" ]; then
   mkdir -p "${profile}/Default"
-  printf '{"browser":{"custom_chrome_frame":false}}\n' > "${profile}/Default/Preferences"
+  printf '{"browser":{"custom_chrome_frame":true},"extensions":{"theme":{"system_theme":1}}}\n' > "${profile}/Default/Preferences"
 fi
 # The profile is on the PVC, so after a restart it still holds the old pod's lock
 # (SingletonLock names the old hostname) and Chrome refuses to start. If no Chrome of

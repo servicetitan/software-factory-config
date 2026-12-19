@@ -13,7 +13,7 @@
 headerbar button.titlebutton {
   min-width: 10px;       /* + 1 px rim on each side = a 12 px circle */
   min-height: 10px;
-  margin: 0 4px;         /* 8 px between circles: 20 px centre to centre */
+  margin: 0 1px;         /* + the 6 px Chrome puts between buttons = 8 px gap: 20 px centre to centre */
   padding: 0;
   border: 1px solid;
   border-radius: 50%;
@@ -30,7 +30,7 @@ headerbar button.titlebutton image {
   margin: -3px;
   padding: 0;
 }
-/* The first circle: 4 + 4 px of margin and Chrome's own 6 px put its centre 20 px from the edge. */
+/* The first circle: 8 px of margin and Chrome's own 6 px (measured) put its centre 20 px from the edge. */
 .default-decoration button.titlebutton.close,
 .titlebar button.titlebutton.close,
 headerbar button.titlebutton.close { margin-left: 8px; }

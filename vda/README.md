@@ -92,3 +92,15 @@ terms. The wallpaper is described under Credits.
 
 Wallpaper: photo by Dirk Lach, https://unsplash.com/photos/RYGq_PGtPPk, [Unsplash License](https://unsplash.com/license)
 (free to use; not an Unsplash+ photo). Edited (blur, darkened, cropped 16:9, grain): see `tools/wallpaper/`.
+
+## Window decoration (macOS look)
+
+Chrome draws its own title bar with the tabs in it (one row) and takes its window buttons from the
+MacLike GTK theme: `browser.custom_chrome_frame=true` and `extensions.theme.system_theme=1` are seeded
+into a new Chrome profile by `box-chrome`; `/etc/gtk-3.0/settings.ini` (and `gtk-4.0`) put the buttons
+on the left (`gtk-decoration-layout=close,minimize,maximize:`). Chrome's lights are 12 px with a darker
+rim, 20 px centre to centre, the first one 20 px from the window edge.
+Other windows use the MacLike Openbox theme: 28 px title bar, 12 px circles, 20 px centre to centre,
+first circle centred 14 px from the edge. Openbox 3.6 draws buttons only from 1-bit XBM masks
+(`%s.xbm`, `%s_hover.xbm`, ... in libobrender), so those circles have no rim and no anti-aliasing,
+and the first centre cannot go past 14 px without patching Openbox.

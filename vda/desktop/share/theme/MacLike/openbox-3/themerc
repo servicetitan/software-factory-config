@@ -9,8 +9,8 @@ menu.items.font: shadow=n
 ! No drawn window border. With picom rounding the corners, Openbox's 1px border stays square
 ! and shows as stray lines outside the rounded content. The shadow defines the edge instead.
 border.width: 0
-padding.width: 9
-padding.height: 7
+padding.width: 5
+padding.height: 6
 window.handle.width: 0
 window.client.padding.width: 0
 menu.overlap: 2

@@ -55,6 +55,11 @@ cp -a "${SRC}/share/." /usr/local/share/box-desktop/
 cp -a /usr/local/share/box-desktop/theme/MacLike /usr/share/themes/MacLike
 rm -rf /usr/local/share/box-desktop/theme
 rm -f /usr/local/share/box-desktop/icons/make-icons.py   # a dev tool, not part of the image
+# GTK settings: traffic lights on the left (gtk-decoration-layout) and the MacLike GTK theme (which came
+# with the theme folder above). Chrome, with its own title bar, takes its window buttons from it.
+install -D -m 0644 /usr/local/share/box-desktop/gtk/settings.ini /etc/gtk-3.0/settings.ini
+install -D -m 0644 /usr/local/share/box-desktop/gtk/settings.ini /etc/gtk-4.0/settings.ini
+rm -rf /usr/local/share/box-desktop/gtk
 # Chrome's managed policy: the browser refuses cloud metadata, cluster-internal names
 # and the viewer port.
 install -D -m 0644 /usr/local/share/box-desktop/chrome-policy.json /etc/opt/chrome/policies/managed/box-desktop.json
@@ -72,5 +77,6 @@ rgba="$(fc-match -f '%{rgba}' Inter)"
 echo "box desktop fonts: sans-serif=[${sans}] monospace=[${mono}] rgba=[${rgba}]"
 # rgba 5 is fontconfig's FC_RGBA_NONE: no sub-pixel colour (1 would be RGB).
 [ "${sans}" = "Inter" ] && [ "${mono}" = "JetBrains Mono" ] && [ "${rgba}" = "5" ]
+grep -q '^gtk-decoration-layout=close,minimize,maximize:$' /etc/gtk-3.0/settings.ini && grep -q titlebutton /usr/share/themes/MacLike/gtk-3.0/gtk.css
 test -x /usr/bin/Xkasmvnc && test -d /usr/share/kasmvnc/www && test -x /usr/bin/google-chrome-stable && test -x /usr/bin/picom
 echo "box desktop: installed (KasmVNC ${KASMVNC_VERSION}, Chrome ${chrome_version})"

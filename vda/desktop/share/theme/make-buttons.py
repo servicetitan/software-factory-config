@@ -10,17 +10,19 @@ It writes MacLike/openbox-3/{close,iconify,max,max_toggled}.xbm.
 """
 import pathlib
 
-SIZE = 13  # a touch smaller than the title bar, so the circles breathe
+SIZE = 14  # the button box Openbox allots (font height - 2); the circle is 12 px, flush right in it
+DIA = 12   # macOS traffic light diameter
+OFFX, OFFY = 2, 1  # right-aligned, so with the 6 px edge gap the first centre is 14 px in and spacing is 20 px
 out = pathlib.Path(__file__).parent / "MacLike" / "openbox-3"
 out.mkdir(parents=True, exist_ok=True)
 
-c = (SIZE - 1) / 2
-r = SIZE / 2 - 0.35
+c = (DIA - 1) / 2
+r = DIA / 2 - 0.2
 rows = []
 for y in range(SIZE):
     bits = 0
     for x in range(SIZE):
-        if (x - c) ** 2 + (y - c) ** 2 <= r * r:
+        if (x - OFFX - c) ** 2 + (y - OFFY - c) ** 2 <= r * r:
             bits |= 1 << x  # XBM is least-significant-bit first
     rows.append(bits)
 

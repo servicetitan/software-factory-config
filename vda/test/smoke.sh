@@ -100,6 +100,18 @@ sp=$(spread "${OUT}/desktop.png" 2>/dev/null); sp="${sp:-0}"
 say "desktop_luma_spread=${sp}"
 [ "${sp}" -gt 100 ]; check screenshot_not_blank $? "luma spread ${sp} (the menu bar and dock must show)"
 
+# --- window decoration settings ---------------------------------------------------------------------------------------
+# Traffic lights on the left for GTK apps, the GTK theme that draws them, and the Openbox theme geometry
+# (12 px circles in 14 px buttons: 20 px centre to centre; 28 px title bar).
+grep -qx 'gtk-decoration-layout=close,minimize,maximize:' /etc/gtk-3.0/settings.ini \
+  && grep -qx 'gtk-decoration-layout=close,minimize,maximize:' /etc/gtk-4.0/settings.ini \
+  && grep -qx 'gtk-theme-name=MacLike' /etc/gtk-3.0/settings.ini; check gtk_decoration_layout $?
+grep -q 'button.titlebutton.close' /usr/share/themes/MacLike/gtk-3.0/gtk.css \
+  && grep -q '#ff5f57' /usr/share/themes/MacLike/gtk-3.0/gtk.css; check gtk_theme_traffic_lights $?
+grep -qx 'padding.width: 5' /usr/share/themes/MacLike/openbox-3/themerc \
+  && grep -qx 'padding.height: 6' /usr/share/themes/MacLike/openbox-3/themerc \
+  && grep -q '#define close_width 14' /usr/share/themes/MacLike/openbox-3/close.xbm; check openbox_light_geometry $?
+
 # --- Chrome opens ---------------------------------------------------------------------------------------------------
 page="${OUT}/page.html"
 printf '<!doctype html><title>sf/vda smoke</title><body style="font:32px sans-serif;margin:40px"><h1>sf/vda smoke test</h1><p>Chrome is running on the box desktop.</p>' > "${page}"
@@ -111,6 +123,9 @@ for _ in $(seq 1 200); do
   sleep 0.1
 done
 check chrome_window $win
+# Chrome has its own title bar (tabs in it) and takes the buttons from the GTK theme.
+grep -q '"custom_chrome_frame":true' "${HOME}/.desktop/chrome/Default/Preferences" 2>/dev/null \
+  && grep -q '"system_theme":1' "${HOME}/.desktop/chrome/Default/Preferences" 2>/dev/null; check chrome_own_frame_prefs $?
 sleep 3   # let the page paint
 box-screenshot "${OUT}/chrome.png" >/dev/null 2>&1; check chrome_screenshot_taken $?
 sp=$(spread "${OUT}/chrome.png" 2>/dev/null); sp="${sp:-0}"
