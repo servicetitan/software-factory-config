@@ -1,0 +1,29 @@
+# sf/appetize-phone: an iPhone window on the box desktop. A headed Chrome window (from sf/vda) that shows the Appetize cloud
+# phone stream of a public share link. Provides one command, box-emulator (open, close, status). Needs sf/vda listed before it.
+# No API token, no login, no secrets. See README.md.
+schemaVersion: 1.1.0
+kind: Layer
+name: sf/appetize-phone
+inputs:
+  - name: publicKey
+    type: string
+    required: true
+    description: "The Appetize public key of the app to show: the last part of its share link, appetize.io/embed/<publicKey>. A public link, not a secret."
+  - name: device
+    type: string
+    default: iphone16pro
+    description: Appetize device id (iphone16pro, iphone15pro, ipad10thgeneration, ...).
+  - name: osVersion
+    type: string
+    default: "26.0"
+    description: iOS version of that device.
+env:
+  PATH: /home/box/.local/bin:/usr/local/bin:/usr/bin:/bin
+steps:
+  # Steps run as the box user: the command goes in ~/.local/bin, and the three inputs in a small env file the command reads.
+  - name: install
+    run: >-
+      install -D -m 0755 ${{ layer.path }}/box-emulator /home/box/.local/bin/box-emulator
+      && bash ${{ layer.path }}/configure.sh '${{ inputs.publicKey }}' '${{ inputs.device }}' '${{ inputs.osVersion }}'
+  - name: check
+    run: box-emulator --help >/dev/null && test -s /home/box/.config/box-emulator/env
