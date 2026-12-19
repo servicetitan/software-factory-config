@@ -1,5 +1,5 @@
-# sf/dotnet-sdk: the .NET 8 SDK in a Profiles v2 box (Linux x64), installed in the box user's home.
-# Public nuget.org only: no private feed, no key. Published as sf/dotnet-sdk:8. See README.md.
+# sf/dotnet-sdk:8: the .NET 8 SDK in a Profiles v2 box (Linux x64), installed in the box user's home.
+# Public nuget.org only: no private feed, no key. See ../README.md.
 schemaVersion: 1.1.0
 kind: Layer
 name: sf/dotnet-sdk
