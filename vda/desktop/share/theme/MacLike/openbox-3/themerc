@@ -1,0 +1,97 @@
+! MacLike: an Openbox theme that borrows macOS window dressing.
+! Light title bar, centred title, close / minimise / zoom as coloured circles on the left
+! (order comes from <titleLayout>CIML</titleLayout> in rc.xml). Circles are XBM masks drawn in
+! a per-button colour, see make-buttons.py. Openbox cannot round window corners.
+
+*.font: shadow=n
+menu.items.font: shadow=n
+
+! No drawn window border. With picom rounding the corners, Openbox's 1px border stays square
+! and shows as stray lines outside the rounded content. The shadow defines the edge instead.
+border.width: 0
+padding.width: 9
+padding.height: 7
+window.handle.width: 0
+window.client.padding.width: 0
+menu.overlap: 2
+*.justify: center
+
+window.active.border.color: #a9a9a9
+window.inactive.border.color: #d2d2d2
+
+! Title bars
+window.active.title.bg: Flat Gradient Vertical
+window.active.title.bg.color: #ececec
+window.active.title.bg.colorTo: #d5d5d5
+window.active.title.separator.color: #b4b4b4
+window.inactive.title.bg: Flat Gradient Vertical
+window.inactive.title.bg.color: #f6f6f6
+window.inactive.title.bg.colorTo: #eeeeee
+window.inactive.title.separator.color: #d8d8d8
+
+window.active.label.bg: Parentrelative
+window.active.label.text.color: #3b3b3b
+window.inactive.label.bg: Parentrelative
+window.inactive.label.text.color: #a6a6a6
+
+! No handle or grips along the bottom edge
+window.*.handle.bg: Flat Solid
+window.*.handle.bg.color: #d2d2d2
+window.*.grip.bg: Flat Solid
+window.*.grip.bg.color: #d2d2d2
+
+! Buttons sit straight on the title bar; only the circle's colour changes.
+window.active.button.*.bg: Parentrelative
+window.inactive.button.*.bg: Parentrelative
+
+! Inactive windows go grey, as on a Mac.
+window.inactive.button.*.image.color: #cdcdcd
+
+! Active: red, yellow, green.
+window.active.button.close.unpressed.image.color: #ff5f57
+window.active.button.close.hover.image.color: #ff7d75
+window.active.button.close.pressed.image.color: #bf4943
+window.active.button.close.disabled.image.color: #cdcdcd
+window.active.button.iconify.unpressed.image.color: #febc2e
+window.active.button.iconify.hover.image.color: #ffcd57
+window.active.button.iconify.pressed.image.color: #c39523
+window.active.button.iconify.disabled.image.color: #cdcdcd
+window.active.button.max.unpressed.image.color: #28c840
+window.active.button.max.hover.image.color: #50d964
+window.active.button.max.pressed.image.color: #1e9630
+window.active.button.max.disabled.image.color: #cdcdcd
+window.active.button.max.toggled.unpressed.image.color: #28c840
+window.active.button.max.toggled.hover.image.color: #50d964
+window.active.button.max.toggled.pressed.image.color: #1e9630
+
+! Menus (right-click on the desktop)
+menu.border.color: #b4b4b4
+menu.border.width: 1
+menu.title.bg: Flat Solid
+menu.title.bg.color: #ececec
+menu.title.text.color: #3b3b3b
+menu.items.bg: Flat Solid
+menu.items.bg.color: #f7f7f7
+menu.items.text.color: #2b2b2b
+menu.items.disabled.text.color: #a6a6a6
+menu.items.active.bg: Flat Solid
+menu.items.active.bg.color: #3b82f6
+menu.items.active.text.color: #ffffff
+menu.separator.width: 1
+menu.separator.padding.width: 0
+menu.separator.padding.height: 3
+menu.separator.color: #d0d0d0
+
+! On-screen display (alt-tab and desktop switch)
+osd.border.width: 1
+osd.border.color: #b4b4b4
+osd.bg: Flat Solid
+osd.bg.color: #f2f2f2
+osd.active.label.bg: Parentrelative
+osd.active.label.text.color: #2b2b2b
+osd.inactive.label.bg: Parentrelative
+osd.inactive.label.text.color: #a6a6a6
+osd.hilight.bg: Flat Solid
+osd.hilight.bg.color: #3b82f6
+osd.unhilight.bg: Flat Solid
+osd.unhilight.bg.color: #d9d9d9

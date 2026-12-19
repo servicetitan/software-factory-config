@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Headed Google Chrome on the box desktop. Desktop profile only. Not for playwright-cli,
+# which stays headless and allowlisted (Playwright's own Chromium, a different binary).
+set -euo pipefail
+export DISPLAY="${DISPLAY:-:99}"
+chrome=/usr/bin/google-chrome-stable
+[ -x "${chrome}" ] || { echo "box-chrome: ${chrome} is not installed in this image" >&2; exit 1; }
+# BOX_CHROME_PROFILE gives a window its own Chrome process (own profile). Two --app windows in
+# one process ignore the second window's --window-position, so each phone uses its own.
+profile="${BOX_CHROME_PROFILE:-${HOME}/.desktop/chrome}"
+# First run only: use the window manager's title bar instead of Chrome's own, so Chrome
+# gets the same traffic-light buttons as every other window.
+if [ ! -e "${profile}/Default/Preferences" ]; then
+  mkdir -p "${profile}/Default"
+  printf '{"browser":{"custom_chrome_frame":false}}\n' > "${profile}/Default/Preferences"
+fi
+# The profile is on the PVC, so after a restart it still holds the old pod's lock
+# (SingletonLock names the old hostname) and Chrome refuses to start. If no Chrome of
+# this pod is using the profile, the lock is stale: clear it.
+if ! pgrep -f -- "--user-data-dir=${profile}" >/dev/null 2>&1; then
+  rm -f "${profile}/SingletonLock" "${profile}/SingletonSocket" "${profile}/SingletonCookie"
+fi
+# Windows open inset, never edge to edge: a margin of the desktop colour shows around them.
+# Callers that pass their own --window-size / --window-position keep them.
+args=("$@")
+geometry="${BOX_DESKTOP_GEOMETRY:-1920x1200}"; sw="${geometry%x*}"; sh="${geometry#*x}"
+case " ${args[*]:-} " in *" --window-size="*) ;; *)
+  args+=("--window-size=$((sw - 2 * sw * 6 / 100)),$((sh - 70 - 130))") ;;
+esac
+case " ${args[*]:-} " in *" --window-position="*) ;; *)
+  args+=("--window-position=$((sw * 6 / 100)),70") ;;
+esac
+# Chrome's sandbox needs a user namespace it may create. As root, and in a container whose runtime
+# blocks user namespaces (plain docker, CI), Chrome cannot start without --no-sandbox. Where the sandbox
+# works (the box user in a box) it stays on. The "unsupported command-line flag" infobar the flag would show
+# is switched off by the managed policy CommandLineFlagSecurityWarningsEnabled=false (chrome-policy.json).
+if [ "$(id -u)" = 0 ] || ! unshare -U true 2>/dev/null; then
+  case " ${args[*]:-} " in *" --no-sandbox "*) ;; *) args+=(--no-sandbox) ;; esac
+fi
+# --disable-gpu: no GPU here, software rendering. The profile lives on the PVC so tabs
+# survive a restart; open windows do not.
+# --hide-crash-restore-bubble: a pod restart kills Chrome, so every start would otherwise
+# open with a "Restore pages?" bubble over the page.
+exec "${chrome}" --no-first-run --no-default-browser-check --disable-gpu --password-store=basic \
+  --hide-crash-restore-bubble --user-data-dir="${profile}" "${args[@]}"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+Comment=Edit text files
+Exec=mousepad
+Icon=/usr/local/share/box-desktop/icons/editor-48.png
+Terminal=false
+Categories=Utility;

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# A terminal window in the warm palette the desktop uses. Opens inset from the screen edges so
+# the desktop colour shows around it. Extra arguments are xterm options, so `box-terminal -geometry
+# 120x30+200+100` changes the size and place.
+geometry=(-geometry "${BOX_TERMINAL_GEOMETRY:-80x40+60+75}")
+for a in "$@"; do [ "$a" = "-geometry" ] && geometry=(); done
+exec xterm -fa 'JetBrains Mono' -fs 11 -bg '#16100a' -fg '#f3e6c8' -cr '#e8b04a' \
+  -title Terminal "${geometry[@]}" "$@" -e bash -l

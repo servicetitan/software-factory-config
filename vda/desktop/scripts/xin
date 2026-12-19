@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Minimal X11 input driver (XTEST) using only the standard library.
+
+  xin.py move X Y | click X Y [button] | dclick X Y | drag X1 Y1 X2 Y2
+  xin.py type "text" | key Return | key ctrl+l | scroll X Y up|down [n]
+Env: DISPLAY (default :99), XIN_DELAY (seconds between typed chars, default 0.04)
+
+A coordinate with a decimal point is a fraction of the screen (0.0 to 1.0), so
+`xin click 0.495 0.943` lands in the same place however far a screenshot was scaled
+down before you read it. A whole number is a pixel on the real screen.
+"""
+import os, socket, struct, sys, time
+
+DISPLAY = os.environ.get("DISPLAY", ":99")
+DELAY = float(os.environ.get("XIN_DELAY", "0.04"))
+
+NAMED = {"Return": 0xff0d, "Enter": 0xff0d, "BackSpace": 0xff08, "Tab": 0xff09, "Escape": 0xff1b,
+         "Delete": 0xffff, "Home": 0xff50, "Left": 0xff51, "Up": 0xff52, "Right": 0xff53, "Down": 0xff54,
+         "Page_Up": 0xff55, "Page_Down": 0xff56, "End": 0xff57, "space": 0x20,
+         "ctrl": 0xffe3, "shift": 0xffe1, "alt": 0xffe9, "super": 0xffeb}
+
+
+class X:
+    def __init__(self):
+        num = DISPLAY.split(":")[1].split(".")[0]
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(f"/tmp/.X11-unix/X{num}")
+        self.s.sendall(struct.pack("<BxHHHHxx", 0x6c, 11, 0, 0, 0))
+        head = self._read(8)
+        if head[0] != 1:
+            raise SystemExit("X connect refused (auth needed?)")
+        data = self._read(struct.unpack("<H", head[6:8])[0] * 4)
+        vlen, = struct.unpack("<H", data[16:18])
+        nfmt = data[21]
+        self.minkc, self.maxkc = data[26], data[27]
+        off = 32 + ((vlen + 3) & ~3) + 8 * nfmt
+        self.root, = struct.unpack("<I", data[off:off + 4])
+        self.width, self.height = struct.unpack("<HH", data[off + 20:off + 24])
+        self.xtest = self._query_ext(b"XTEST")
+        self._load_keymap()
+
+    def _read(self, n):
+        buf = b""
+        while len(buf) < n:
+            c = self.s.recv(n - len(buf))
+            if not c:
+                raise SystemExit("X connection closed")
+            buf += c
+        return buf
+
+    def _reply(self):
+        while True:
+            h = self._read(32)
+            if h[0] == 1:
+                extra = struct.unpack("<I", h[4:8])[0] * 4
+                return h, self._read(extra) if extra else b""
+            if h[0] == 0:
+                raise SystemExit(f"X error code {h[1]}")
+
+    def _query_ext(self, name):
+        pad = (-len(name)) & 3
+        self.s.sendall(struct.pack("<BxHH2x", 98, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
+        h, _ = self._reply()
+        if not h[8]:
+            raise SystemExit("XTEST extension missing")
+        return h[9]
+
+    def _load_keymap(self):
+        n = self.maxkc - self.minkc + 1
+        self.s.sendall(struct.pack("<BxHBBxx", 101, 2, self.minkc, n))
+        h, body = self._reply()
+        per = h[1]
+        syms = struct.unpack(f"<{len(body) // 4}I", body)
+        self.map = {self.minkc + i: syms[i * per:(i + 1) * per] for i in range(n)}
+
+    def sync(self):
+        self.s.sendall(struct.pack("<BxH", 43, 1))
+        self._reply()
+
+    def fake(self, typ, detail=0, x=0, y=0):
+        self.s.sendall(struct.pack("<BBHBB2xII8xhh7xB", self.xtest, 2, 9, typ, detail, 0, self.root, x, y, 0))
+
+    def move(self, x, y): self.fake(6, 0, x, y)
+    def button(self, b, down): self.fake(4 if down else 5, b)
+    def keycode(self, sym):
+        for kc, s in self.map.items():
+            if s and s[0] == sym: return kc, False
+        for kc, s in self.map.items():
+            if len(s) > 1 and s[1] == sym: return kc, True
+        raise SystemExit(f"no keycode for keysym {sym:#x}")
+
+    def tap(self, sym, shift=False):
+        kc, need = self.keycode(sym)
+        sh = self.keycode(0xffe1)[0] if (shift or need) else None
+        if sh: self.fake(2, sh)
+        self.fake(2, kc); self.fake(3, kc)
+        if sh: self.fake(3, sh)
+        self.sync()
+
+    def type(self, text):
+        for ch in text:
+            sym = {"\n": 0xff0d, "\t": 0xff09}.get(ch, ord(ch))
+            self.tap(sym); time.sleep(DELAY)
+
+    def chord(self, spec):
+        parts = spec.split("+")
+        syms = [NAMED[p] if p in NAMED else ord(p) for p in parts]
+        kcs = [self.keycode(s)[0] for s in syms]
+        for k in kcs: self.fake(2, k)
+        for k in reversed(kcs): self.fake(3, k)
+        self.sync()
+
+
+def main(a):
+    x = X()
+    c = a[0]
+
+    def px(value, size):
+        """A pixel (whole number) or a fraction of the screen (has a decimal point)."""
+        if "." in value:
+            f = float(value)
+            if not 0.0 <= f <= 1.0:
+                raise SystemExit(f"fraction out of range: {value}")
+            return min(size - 1, int(round(f * size)))
+        return int(value)
+
+    def at(i):
+        return px(a[i], x.width), px(a[i + 1], x.height)
+
+    if c == "move": x.move(*at(1))
+    elif c in ("click", "dclick"):
+        x.move(*at(1)); x.sync(); time.sleep(0.05)
+        b = int(a[3]) if len(a) > 3 else 1
+        for _ in range(2 if c == "dclick" else 1):
+            x.button(b, True); x.button(b, False); x.sync(); time.sleep(0.06)
+    elif c == "drag":
+        (x1, y1), (x2, y2) = at(1), at(3)
+        x.move(x1, y1); x.sync(); time.sleep(0.1); x.button(1, True)
+        for i in range(1, 21):
+            x.move(x1 + (x2 - x1) * i // 20, y1 + (y2 - y1) * i // 20); x.sync(); time.sleep(0.02)
+        x.button(1, False)
+    elif c == "scroll":
+        x.move(*at(1))
+        for _ in range(int(a[4]) if len(a) > 4 else 3):
+            x.button(4 if a[3] == "up" else 5, True); x.button(4 if a[3] == "up" else 5, False)
+    elif c == "type": x.type(a[1])
+    elif c == "key":
+        if "+" in a[1]: x.chord(a[1])
+        else: x.tap(NAMED[a[1]] if a[1] in NAMED else ord(a[1]))
+    else: raise SystemExit(__doc__)
+    x.sync()
+
+
+main(sys.argv[1:])

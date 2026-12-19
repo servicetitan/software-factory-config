@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Print the name of the focused app for the menu bar, one line each time it changes. Stdlib only.
+
+Reads _NET_ACTIVE_WINDOW from the root window and WM_CLASS from that window over the raw X11
+protocol (no xprop in the image), and waits for PropertyNotify on the root instead of polling.
+Prints "Software Factory" when nothing is focused. Exits non-zero when X goes away, and tint2
+(execp_continuous) starts it again after execp_interval.
+"""
+import os
+import select
+import socket
+import struct
+import sys
+
+FALLBACK = "Software Factory"
+NAMES = {
+    "google-chrome": "Google Chrome",
+    "xterm": "Terminal",
+    "mousepad": "Editor",
+}
+WM_CLASS = 67
+PROPERTY_NOTIFY = 28
+PROPERTY_CHANGE_MASK = 0x400000
+CW_EVENT_MASK = 0x800
+
+
+class X:
+    def __init__(self, display):
+        num = display.split(":")[1].split(".")[0]
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.settimeout(2)
+        self.s.connect(f"{os.environ.get('BOX_X11_DIR', '/tmp/.X11-unix')}/X{num}")
+        self.seq = 0
+        self.changed = False
+        self.s.sendall(struct.pack("<BxHHHHxx", 0x6c, 11, 0, 0, 0))
+        head = self.read(8)
+        data = self.read(struct.unpack("<H", head[6:8])[0] * 4)
+        if head[0] != 1:
+            raise ConnectionError("X refused the connection")
+        vlen, = struct.unpack("<H", data[16:18])
+        off = 32 + ((vlen + 3) & ~3) + 8 * data[21]
+        self.root, = struct.unpack("<I", data[off:off + 4])
+        self.active_atom = self.atom(b"_NET_ACTIVE_WINDOW")
+        self.send(struct.pack("<BxHIII", 2, 4, self.root, CW_EVENT_MASK, PROPERTY_CHANGE_MASK))
+
+    def read(self, n):
+        b = b""
+        while len(b) < n:
+            c = self.s.recv(n - len(b))
+            if not c:
+                raise EOFError("X closed the connection")
+            b += c
+        return b
+
+    def send(self, req):
+        self.seq = (self.seq + 1) & 0xFFFF
+        self.s.sendall(req)
+
+    def note(self, ev):
+        if ev[0] & 0x7F == PROPERTY_NOTIFY and struct.unpack("<I", ev[8:12])[0] == self.active_atom:
+            self.changed = True
+
+    def reply(self):
+        while True:
+            h = self.read(32)
+            if h[0] == 1:
+                extra = struct.unpack("<I", h[4:8])[0] * 4
+                return h, (self.read(extra) if extra else b"")
+            if h[0] == 0:
+                if struct.unpack("<H", h[2:4])[0] == self.seq:
+                    return None, b""
+            else:
+                self.note(h)
+
+    def atom(self, name):
+        pad = (-len(name)) & 3
+        self.send(struct.pack("<BBHH2x", 16, 0, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
+        h, _ = self.reply()
+        return struct.unpack("<I", h[8:12])[0]
+
+    def prop(self, window, prop_atom):
+        self.send(struct.pack("<BBHIIIII", 20, 0, 6, window, prop_atom, 0, 0, 64))
+        h, body = self.reply()
+        if h is None:
+            return b""
+        n = struct.unpack("<I", h[16:20])[0] * (h[1] // 8)
+        return body[:n]
+
+    def label(self):
+        active = self.prop(self.root, self.active_atom)
+        win = struct.unpack("<I", active[:4])[0] if len(active) >= 4 else 0
+        if not win:
+            return FALLBACK
+        parts = [p for p in self.prop(win, WM_CLASS).decode(errors="replace").split("\0") if p]
+        cls = (parts[-1] if parts else "").lower()
+        for key, nice in NAMES.items():
+            if key in cls:
+                return nice
+        return parts[-1] if parts else FALLBACK
+
+    def wait(self, timeout, out_fd):
+        p = select.poll()
+        p.register(self.s, select.POLLIN)
+        p.register(out_fd, 0)
+        while not self.changed:
+            ready = dict(p.poll(timeout * 1000))
+            if ready.get(out_fd):
+                raise EOFError("menu bar closed our stdout")
+            if not ready:
+                return False
+            self.note(self.read(32))
+        return True
+
+
+def main():
+    x = X(os.environ.get("DISPLAY", ":99"))
+    parent = os.getppid()
+    last = None
+    while True:
+        x.changed = False
+        label = x.label()
+        if label != last:
+            print(label, flush=True)
+            last = label
+        # A restarted tint2 leaves this process behind otherwise, blocked on a quiet X socket.
+        # Covers a tint2 child still holding our pipe; tint2 runs us via `sh -c`, so the rc line must `exec`.
+        while not x.wait(float(os.environ.get("BOX_ACTIVE_APP_POLL", 30)), sys.stdout.fileno()):
+            if os.getppid() != parent:
+                return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        try:
+            print(FALLBACK, flush=True)
+        except Exception:
+            pass
+        sys.exit(1)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Browser
+Comment=Google Chrome
+Exec=box-chrome
+Icon=/opt/google/chrome/product_logo_48.png
+Terminal=false
+Categories=Network;

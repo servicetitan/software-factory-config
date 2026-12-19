@@ -1,0 +1,56 @@
+# The menu bar: a thin translucent strip along the top, like macOS.
+# Left: the name of the focused app in bold. Right: the clock.
+# (Real app menus do not exist on Linux; the bar shows what is focused and the time.)
+
+#-------------------------------------
+# Backgrounds. tint2 numbers them in the order they appear.
+# Background 1: light frosted strip with a hairline underneath.
+rounded = 0
+border_width = 1
+border_sides = B
+border_content_tint_weight = 0
+background_content_tint_weight = 0
+background_color = #f4f4f6 62
+border_color = #000000 22
+background_color_hover = #f4f4f6 62
+border_color_hover = #000000 22
+background_color_pressed = #f4f4f6 62
+border_color_pressed = #000000 22
+
+#-------------------------------------
+# Panel
+panel_items = EFC
+panel_size = 100% 28
+panel_position = top center horizontal
+panel_margin = 0 0
+panel_padding = 14 0 14
+panel_layer = top
+panel_background_id = 1
+autohide = 0
+# Reserve the strip so windows open below the bar and zoomed windows stop under it.
+strut_policy = follow_size
+wm_menu = 0
+disable_transparency = 0
+
+#-------------------------------------
+# Executor: the focused app (bold).
+execp = new
+execp_command = exec /usr/local/bin/box-active-app
+# One long-lived process, one line per change; the interval is only the restart delay.
+execp_continuous = 1
+execp_interval = 2
+execp_has_icon = 0
+execp_font = Inter Bold 10
+execp_font_color = #1d1d1f 100
+execp_padding = 4 0
+execp_centered = 1
+execp_background_id = 0
+
+#-------------------------------------
+# Clock
+time1_format = %a %b %-d   %-I:%M %p
+time1_font = Inter 10
+clock_font_color = #1d1d1f 100
+clock_padding = 6 0
+clock_background_id = 0
+clock_tooltip = %A, %B %-d %Y

@@ -1,0 +1,25 @@
+# sf/vda: a virtual desktop for a box (Profiles v2 layer). KasmVNC (viewer) + Openbox + a macOS-like dock and
+# menu bar (tint2) + picom shadows + Google Chrome + the box-* commands. Starts in about a second.
+# The viewer listens on 127.0.0.1:6901 only. See README.md.
+schemaVersion: 1.1.0
+kind: Layer
+name: sf/vda
+version: 0.1.0
+env:
+  DISPLAY: ":99"
+steps:
+  # ffmpeg is what box-screenshot (and screen recordings) use to grab the display.
+  - name: tools
+    run: >-
+      apt-get update && apt-get install -y --no-install-recommends ffmpeg
+      && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+  - name: desktop
+    run: bash ./desktop/install.sh
+  - name: check
+    run: >-
+      test -x /usr/bin/Xkasmvnc && test -x /usr/bin/google-chrome-stable
+      && command -v box-desktop box-screenshot box-chrome box-terminal xin
+entrypoints:
+  # Detached start, wait for it, then stay alive: the supervisor treats the entrypoint as healthy while it runs.
+  - name: desktop
+    run: box-desktop start && box-desktop wait && exec sleep infinity
