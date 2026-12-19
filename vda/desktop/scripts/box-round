@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Round the corners of every normal window on the box desktop, like macOS (10 px).
+
+Openbox cannot round corners to that size, and picom's corner rounding leaks the X server's
+memory. This helper takes a third route: it gives each
+window's frame a rounded X SHAPE, so the X server itself clips the corners. No compositor is
+involved. Standard library only, raw X11 protocol, like `xin`.
+
+Every half second it looks at the root window's children, skips anything that is not an
+ordinary window (the dock, the menu bar, menus, tooltips, the desktop), and sets the shape of
+each frame. Setting the same shape again is harmless, so a window that Openbox resized or
+restyled simply gets it back. Corners are hard-edged (a shape has no partial pixels).
+
+Env: DISPLAY (default :99), BOX_ROUND_RADIUS (default 10), BOX_ROUND_INTERVAL seconds (0.5).
+"""
+import math
+import os
+import socket
+import struct
+import sys
+import time
+
+DISPLAY = os.environ.get("DISPLAY", ":99")
+RADIUS = int(os.environ.get("BOX_ROUND_RADIUS", "10"))
+INTERVAL = float(os.environ.get("BOX_ROUND_INTERVAL", "0.5"))
+# Window types that are never rounded: panels, menus, popups and the desktop itself.
+SKIP_TYPES = ("DOCK", "DESKTOP", "MENU", "DROPDOWN_MENU", "POPUP_MENU", "TOOLTIP", "NOTIFICATION",
+              "SPLASH", "DND", "COMBO")
+
+
+class X:
+    def __init__(self):
+        num = DISPLAY.split(":")[1].split(".")[0]
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(f"/tmp/.X11-unix/X{num}")
+        self.seq = 0  # requests sent so far (16 bits on the wire): replies and errors name theirs
+        self.s.sendall(struct.pack("<BxHHHHxx", 0x6c, 11, 0, 0, 0))
+        head = self._read(8)
+        if head[0] != 1:
+            raise SystemExit("box-round: X connection refused")
+        data = self._read(struct.unpack("<H", head[6:8])[0] * 4)
+        vlen, = struct.unpack("<H", data[16:18])
+        off = 32 + ((vlen + 3) & ~3) + 8 * data[21]
+        self.root, = struct.unpack("<I", data[off:off + 4])
+        self.screen_w, = struct.unpack("<H", data[off + 20:off + 22])
+        self.shape = self._extension(b"SHAPE")
+        self.type_atom = self._atom(b"_NET_WM_WINDOW_TYPE")
+        self.skip = {self._atom(f"_NET_WM_WINDOW_TYPE_{t}".encode()) for t in SKIP_TYPES}
+
+    def _read(self, n):
+        buf = b""
+        while len(buf) < n:
+            chunk = self.s.recv(n - len(buf))
+            if not chunk:
+                raise SystemExit("box-round: X connection closed")
+            buf += chunk
+        return buf
+
+    def _send(self, data):
+        """Send one request; every request is counted, so errors can be told apart."""
+        self.seq = (self.seq + 1) & 0xFFFF
+        self.s.sendall(data)
+
+    def _reply(self):
+        """Reply to the last request, or None if that request errored. Events are skipped, and so are
+        errors of earlier requests that have no reply (a SetShape on a window that has since closed)."""
+        while True:
+            h = self._read(32)
+            if h[0] == 1:
+                extra = struct.unpack("<I", h[4:8])[0] * 4
+                return h, (self._read(extra) if extra else b"")
+            if h[0] == 0 and struct.unpack("<H", h[2:4])[0] == self.seq:
+                return None
+
+    def _extension(self, name):
+        pad = (-len(name)) & 3
+        self._send(struct.pack("<BxHH2x", 98, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
+        r = self._reply()
+        if not r or not r[0][8]:
+            raise SystemExit(f"box-round: {name.decode()} extension missing")
+        return r[0][9]
+
+    def _atom(self, name):
+        pad = (-len(name)) & 3
+        self._send(struct.pack("<BBHH2x", 16, 0, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
+        r = self._reply()
+        return struct.unpack("<I", r[0][8:12])[0] if r else 0
+
+    def children(self, window):
+        self._send(struct.pack("<BxHI", 15, 2, window))
+        r = self._reply()
+        if not r:
+            return []
+        n = struct.unpack("<H", r[0][16:18])[0]
+        return list(struct.unpack(f"<{n}I", r[1][:4 * n])) if n else []
+
+    def mapped_managed(self, window):
+        """True for a viewable window that is not override-redirect (a managed frame)."""
+        self._send(struct.pack("<BxHI", 3, 2, window))
+        r = self._reply()
+        return bool(r) and r[0][26] == 2 and r[0][27] == 0
+
+    def geometry(self, window):
+        self._send(struct.pack("<BxHI", 14, 2, window))
+        r = self._reply()
+        if not r:
+            return None
+        x, y, w, h, border = struct.unpack("<hhHHH", r[0][12:22])
+        return x, y, w, h, border
+
+    def window_types(self, window):
+        self._send(struct.pack("<BBHIIIII", 20, 0, 6, window, self.type_atom, 0, 0, 16))
+        r = self._reply()
+        if not r or r[0][1] != 32:
+            return set()
+        n = struct.unpack("<I", r[0][16:20])[0]
+        return set(struct.unpack(f"<{n}I", r[1][:4 * n])) if n else set()
+
+    def set_shape(self, window, rects):
+        body = b"".join(struct.pack("<hhHH", *r) for r in rects)
+        req = struct.pack("<BBHBBBxIhh", self.shape, 1, 4 + 2 * len(rects), 0, 0, 3, window, 0, 0)
+        self._send(req + body)
+
+
+def rounded_rects(w, h, r):
+    """A rounded rectangle as banded rows: the corner rows are inset, the middle is one block."""
+    r = max(0, min(r, w // 2, h // 2))
+    rects = []
+    for y in range(r):
+        dy = r - y - 0.5
+        inset = r - int(math.floor(math.sqrt(max(0.0, r * r - dy * dy))))
+        rects.append((inset, y, w - 2 * inset, 1))
+    rects.append((0, r, w, h - 2 * r))
+    for y in range(h - r, h):
+        dy = y - (h - r) + 0.5
+        inset = r - int(math.floor(math.sqrt(max(0.0, r * r - dy * dy))))
+        rects.append((inset, y, w - 2 * inset, 1))
+    return rects
+
+
+def is_ordinary(x, frame):
+    """A normal window: no DOCK/MENU/... type on any window inside the frame."""
+    for child in x.children(frame):
+        if x.window_types(child) & x.skip:
+            return False
+    return True
+
+
+def main():
+    x = X()
+    seen = {}
+    while True:
+        try:
+            live = set()
+            for frame in x.children(x.root):
+                if not x.mapped_managed(frame):
+                    continue
+                geo = x.geometry(frame)
+                if not geo:
+                    continue
+                _, _, w, h, border = geo
+                w, h = w + 2 * border, h + 2 * border
+                # Too small to be a window, or full width (a zoomed window stays square, as on macOS).
+                if w < 80 or h < 60 or w >= x.screen_w:
+                    continue
+                known = seen.get(frame)
+                if known is None or known[:2] != (w, h):
+                    known = (w, h, is_ordinary(x, frame))
+                    seen[frame] = known
+                live.add(frame)
+                if known[2]:
+                    x.set_shape(frame, rounded_rects(w, h, RADIUS))
+            for gone in set(seen) - live:
+                del seen[gone]
+        except (OSError, struct.error):
+            raise SystemExit("box-round: lost the X connection")
+        time.sleep(INTERVAL)
+
+
+sys.exit(main())

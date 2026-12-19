@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Save the whole desktop as a PNG and print its path. Read the file to see it.
+#   box-screenshot [path]
+set -euo pipefail
+export DISPLAY="${DISPLAY:-:${BOX_DESKTOP_DISPLAY_NUM:-99}}"
+size="${BOX_DESKTOP_GEOMETRY:-1920x1200}"
+out="${1:-/workspace/.desktop/shots/shot-$(date +%Y%m%d-%H%M%S).png}"
+mkdir -p "$(dirname "${out}")"
+ffmpeg -y -loglevel error -nostdin -f x11grab -video_size "${size}" -i "${DISPLAY}" -frames:v 1 "${out}"
+echo "${out}"

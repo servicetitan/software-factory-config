@@ -1,0 +1,64 @@
+# The dock: a small launcher strip, bottom centre. This is a template: `box-desktop start`
+# fills in the panel width and the launcher lines from the launcher drop-ins (see box-desktop).
+
+#-------------------------------------
+# Backgrounds. tint2 numbers them in the order they appear: 1 is the first block.
+# Background 1: dark warm glass with a thin amber edge, rounded like a Dock.
+rounded = 18
+border_width = 1
+border_sides = TBLR
+border_content_tint_weight = 0
+background_content_tint_weight = 0
+background_color = #16100a 82
+border_color = #e8b04a 50
+background_color_hover = #16100a 82
+border_color_hover = #e8b04a 50
+background_color_pressed = #16100a 82
+border_color_pressed = #e8b04a 50
+
+# Background 2: no chrome, for the launcher inside the panel.
+rounded = 0
+border_width = 0
+border_sides = TBLR
+background_color = #000000 0
+border_color = #000000 0
+background_color_hover = #000000 0
+border_color_hover = #000000 0
+background_color_pressed = #000000 0
+border_color_pressed = #000000 0
+
+#-------------------------------------
+# Panel
+panel_items = L
+panel_size = @PANEL_WIDTH@ 72
+panel_position = bottom center horizontal
+panel_margin = 0 14
+panel_padding = 12 10 12
+panel_layer = top
+panel_background_id = 1
+autohide = 0
+# Reserve the dock's strip so windows and maximise stop above it, like the macOS Dock.
+strut_policy = follow_size
+wm_menu = 0
+disable_transparency = 0
+
+#-------------------------------------
+# Launcher
+launcher_padding = 12 0 14
+launcher_background_id = 2
+# Icons are shipped at exactly this size (share/icons/make-icons.py, Chrome's product_logo_48.png),
+# so tint2 never resamples them. Change both together.
+launcher_icon_size = 48
+launcher_icon_theme = Adwaita
+launcher_icon_asb = 100 0 0
+launcher_tooltip = 1
+@LAUNCHERS@
+
+#-------------------------------------
+# Tooltip
+tooltip_show_timeout = 0.3
+tooltip_hide_timeout = 0.1
+tooltip_padding = 6 4
+tooltip_background_id = 1
+tooltip_font = Inter 10
+tooltip_font_color = #f3e6c8 100

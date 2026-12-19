@@ -1,0 +1,26 @@
+/* MacLike (GTK 4): the same traffic lights as gtk-3.0/gtk.css, for apps that use GTK 4.
+ * The image installed here has no GTK 4 library, so this file is not exercised by the smoke test. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk.css");
+
+windowcontrols button.close,
+windowcontrols button.minimize,
+windowcontrols button.maximize,
+headerbar windowcontrols button {
+  min-width: 10px;
+  min-height: 10px;
+  margin: 0 4px;
+  padding: 0;
+  border: 1px solid;
+  border-radius: 50%;
+  background-image: none;
+  box-shadow: none;
+  color: transparent;
+}
+windowcontrols button.close    { background-color: #ff5f57; border-color: #e2463f; margin-left: 8px; }
+windowcontrols button.minimize { background-color: #febc2e; border-color: #dea123; }
+windowcontrols button.maximize { background-color: #28c840; border-color: #1aab29; }
+windowcontrols button:hover.close    { background-color: #ff7d75; }
+windowcontrols button:hover.minimize { background-color: #ffcd57; }
+windowcontrols button:hover.maximize { background-color: #50d964; }
+windowcontrols:backdrop button { background-color: #cdcdcd; border-color: #b8b8b8; }
+windowcontrols button image { -gtk-icon-size: 0; margin: -3px; }

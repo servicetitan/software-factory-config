@@ -1,0 +1,48 @@
+/* MacLike (GTK 3): stock Adwaita, with the window buttons redrawn as macOS traffic lights.
+ * Chrome draws its own title bar (tabs in it) and takes the buttons from this theme, so this is
+ * what makes them look right there: 12 px circles, 20 px centre to centre, the first one centred
+ * 20 px from the window's left edge, a thin darker rim. Order and side come from
+ * gtk-decoration-layout (/etc/gtk-3.0/settings.ini).
+ * Chrome sizes a button by its icon (16 px), so the icon is pulled in with a negative margin
+ * until the button is just the circle. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+
+/* Three selectors, the same weight as Adwaita's own `.default-decoration button.titlebutton`. */
+.default-decoration button.titlebutton,
+.titlebar button.titlebutton,
+headerbar button.titlebutton {
+  min-width: 10px;       /* + 1 px rim on each side = a 12 px circle */
+  min-height: 10px;
+  margin: 0 1px;         /* + the 6 px Chrome puts between buttons = 8 px gap: 20 px centre to centre */
+  padding: 0;
+  border: 1px solid;
+  border-radius: 50%;
+  background-image: none;
+  box-shadow: none;
+  text-shadow: none;
+  color: transparent;
+}
+.default-decoration button.titlebutton image,
+.titlebar button.titlebutton image,
+headerbar button.titlebutton image {
+  min-width: 0;
+  min-height: 0;
+  margin: -3px;
+  padding: 0;
+}
+/* The first circle: 8 px of margin and Chrome's own 6 px (measured) put its centre 20 px from the edge. */
+.default-decoration button.titlebutton.close,
+.titlebar button.titlebutton.close,
+headerbar button.titlebutton.close { margin-left: 8px; }
+
+button.titlebutton.close    { background-color: #ff5f57; border-color: #e2463f; }
+button.titlebutton.minimize { background-color: #febc2e; border-color: #dea123; }
+button.titlebutton.maximize { background-color: #28c840; border-color: #1aab29; }
+button.titlebutton.close:hover    { background-color: #ff7d75; }
+button.titlebutton.minimize:hover { background-color: #ffcd57; }
+button.titlebutton.maximize:hover { background-color: #50d964; }
+button.titlebutton.close:active    { background-color: #bf4943; }
+button.titlebutton.minimize:active { background-color: #c39523; }
+button.titlebutton.maximize:active { background-color: #1e9630; }
+/* A window that is not in front goes grey, as on a Mac. */
+button.titlebutton:backdrop { background-color: #cdcdcd; border-color: #b8b8b8; }

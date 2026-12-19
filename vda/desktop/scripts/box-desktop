@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# Start, stop and check the box desktop: KasmVNC display, Openbox, compositor, dock, menu bar.
+#   box-desktop start | wait [secs] | status | stop | restart
+# Opt-in, viewer on 127.0.0.1 only. Dock launchers are drop-ins in file-name order: the layer's
+# apps.d and the profile's /opt/profile/desktop/apps.d. Icons are 48 px exactly.
+#
+# Start-up is event driven: nothing sleeps for a fixed time. Each piece waits for the signal it
+# really needs (the X server answering, the compositor having forked after it took the screen),
+# and everything that does not depend on another piece starts at once.
+set -euo pipefail
+
+NUM="${BOX_DESKTOP_DISPLAY_NUM:-99}"
+export DISPLAY=":${NUM}"
+GEOMETRY="${BOX_DESKTOP_GEOMETRY:-1920x1200}"
+VIEWER_PORT="${BOX_DESKTOP_VIEWER_PORT:-6901}"
+# The desktop background: the wallpaper image, scaled to fill the screen. BOX_DESKTOP_WALLPAPER=none turns the
+# image off, or names another image file. BOX_DESKTOP_BG is the plain colour used then (or if the file is missing).
+BG="${BOX_DESKTOP_BG:-#1c1e24}"
+WALLPAPER="${BOX_DESKTOP_WALLPAPER:-/usr/local/share/box-desktop/wallpaper.jpg}"
+SHARE=/usr/local/share/box-desktop
+PROFILE_DESKTOP="${BOX_DESKTOP_PROFILE_DIR:-/opt/profile/desktop}"
+STATE="${BOX_DESKTOP_STATE:-/tmp/desktop}"
+WORKSPACE="${BOX_WORKSPACE:-/workspace}"
+# The X server's GLX extension makes it load Mesa's software GL (LLVM, about 45 MiB resident) that nothing
+# here uses: Chrome runs with --disable-gpu and picom uses the xrender backend. Set BOX_DESKTOP_GLX=1 to keep it.
+GLX_OFF=(-extension GLX); [ "${BOX_DESKTOP_GLX:-0}" = 1 ] && GLX_OFF=()
+# BOX_DESKTOP_COMPOSITOR=0 skips picom: no shadows and an opaque dock, about 10 MiB and a little CPU less.
+COMPOSITOR="${BOX_DESKTOP_COMPOSITOR:-1}"
+
+display_up() { [ -S "/tmp/.X11-unix/X${NUM}" ] && pgrep -x Xkasmvnc >/dev/null; }
+viewer_up() { [ "$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:${VIEWER_PORT}/" || true)" = 200 ]; }
+# The X server is ready when it answers a request, not when its socket file appears.
+x_ready() { xset q >/dev/null 2>&1; }
+
+launch() { # name cmd...
+  local name="$1"; shift
+  setsid nohup "$@" >"${STATE}/${name}.log" 2>&1 < /dev/null &
+  LAUNCHED=$!  # the pid stays the same through setsid and nohup (neither forks here), so it can be watched
+}
+
+# Fill the dock template from the launcher drop-ins. The panel is 62 px per icon plus 38.
+build_dock() {
+  local files=() f
+  # Both directories, sorted together by file name, so a profile's 50-app sits between 20-browser and 90-editor.
+  while IFS= read -r f; do files+=("${f}"); done < <(
+    { ls "${SHARE}"/apps.d/*.desktop "${PROFILE_DESKTOP}"/apps.d/*.desktop 2>/dev/null || true; } \
+      | awk -F/ '{print $NF "\t" $0}' | sort | cut -f2-)
+  : > "${STATE}/launchers"
+  for f in "${files[@]}"; do echo "launcher_item_app = ${f}" >> "${STATE}/launchers"; done
+  sed -e "s|@PANEL_WIDTH@|$(( ${#files[@]} * 62 + 38 ))|" \
+      -e "/^@LAUNCHERS@\$/{" -e "r ${STATE}/launchers" -e "d" -e "}" \
+      "${SHARE}/tint2rc" > "${STATE}/tint2rc.new"
+  mv -f "${STATE}/tint2rc.new" "${STATE}/tint2rc"  # atomic: a reader sees the whole file or none
+}
+
+# tint2 runs its executor (the menu bar's focused-app label) in a forked child that closes every
+# file descriptor up to RLIMIT_NOFILE before it execs. A container's limit is about 1e9, so that
+# child spins at 100% CPU for minutes. A soft limit of 1024 makes it instant; the hard limit is untouched.
+tint2_launch() { # name rc
+  ( ulimit -S -n 1024; launch "$1" tint2 -c "$2" )
+}
+
+bring_up() {
+  # A restarted container leaves X's socket and lock behind. Clear them first.
+  rm -f "/tmp/.X11-unix/X${NUM}" "/tmp/.X${NUM}-lock"
+  # The previous run's dock rc must not satisfy wait_build_dock.
+  rm -f "${STATE}/tint2rc" "${STATE}/tint2rc.new"
+  mkdir -p "${HOME}/.vnc" "${HOME}/.config/openbox" "${WORKSPACE}/.desktop/shots" 2>/dev/null || true
+  touch "${HOME}/.vnc/.de-funct"
+  # The dock template needs only files, so it is built while X comes up.
+  build_dock &
+  # -publicIP: without it KasmVNC probes STUN servers the box cannot reach and
+  #   never opens the viewer port. -AcceptSetDesktopSize=0: a viewer must not
+  #   resize the screen the agent is looking at. Loopback only, no password;
+  #   the box is the trust boundary.
+  launch xvnc Xkasmvnc ":${NUM}" -geometry "${GEOMETRY}" -depth 24 \
+    -interface 127.0.0.1 -websocketPort "${VIEWER_PORT}" \
+    -httpd /usr/share/kasmvnc/www -SecurityTypes None -disableBasicAuth \
+    -sslOnly=0 -publicIP 127.0.0.1 -FreeKeyMappings -AcceptSetDesktopSize=0 "${GLX_OFF[@]}"
+  local i xpid="${LAUNCHED}"
+  for i in $(seq 1 1500); do  # up to 30 s at 20 ms
+    x_ready && break
+    # Give up only when the server's process is gone. It is not named Xkasmvnc until setsid and nohup have exec'd it.
+    kill -0 "${xpid}" 2>/dev/null || break
+    sleep 0.02
+  done
+  x_ready || { echo "box-desktop: display did not start; see ${STATE}/xvnc.log" >&2; return 1; }
+
+  # Independent of each other, all at once:
+  # Desktop background, set as the root pixmap by feh (xsetroot -solid sets only the root's pixel, which picom
+  # does not read, so the desktop would be black under the compositor). The image fills the screen; with none or
+  # a missing file, a 1x1 PNG of the plain colour is used instead.
+  (
+    if [ "${WALLPAPER}" != none ] && [ -r "${WALLPAPER}" ]; then
+      feh --no-fehbg --bg-fill "${WALLPAPER}"
+    else
+      python3 -I -c '
+import struct, sys, zlib
+h = sys.argv[1].lstrip("#"); rgb = bytes(int(h[i:i + 2], 16) for i in (0, 2, 4))
+def chunk(t, d): c = struct.pack(">I", len(d)) + t + d; return c + struct.pack(">I", zlib.crc32(t + d))
+open(sys.argv[2], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+  + chunk(b"IDAT", zlib.compress(b"\x00" + rgb)) + chunk(b"IEND", b""))' "${BG}" "${STATE}/bg.png" \
+        && feh --no-fehbg --bg-tile "${STATE}/bg.png"
+    fi
+  ) &
+  # Font rendering for toolkits that read X resources (GTK falls back to them with no
+  # XSETTINGS daemon): grayscale anti-aliasing, light hinting, 96 dpi. Matches fontconfig.conf.
+  printf 'Xft.antialias: 1\nXft.hinting: 1\nXft.hintstyle: hintslight\nXft.rgba: none\nXft.lcdfilter: lcdnone\nXft.dpi: 96\n' | xrdb -merge &
+  # Our own rc.xml and the MacLike theme (in /usr/share/themes): traffic-light buttons on
+  # the left, light title bars. Rounded corners (macOS-style 10 px) via X SHAPE come right after,
+  # not from picom, whose corner rounding leaks memory.
+  launch openbox openbox --config-file "${SHARE}/openbox/rc.xml"
+  launch round box-round
+  # picom, then the two panels. tint2 only gets true transparency if a compositor already owns
+  # the screen when it starts, and a window manager should be up too. `picom -b` forks once it has taken the screen, so its return is
+  # the signal; no sleep. Shadows only: corner rounding is off (it leaks).
+  (
+    if [ "${COMPOSITOR}" = 1 ]; then
+      picom --config "${SHARE}/picom.conf" -b --log-file "${STATE}/compositor.log" || echo "box-desktop: picom failed" >&2
+    fi
+    wait_build_dock
+    wait_wm
+    tint2_launch dock "${STATE}/tint2rc"
+    tint2_launch menubar "${SHARE}/tint2rc-top"
+  ) &
+}
+
+# tint2 sleeps a second at start-up when no window manager owns the screen yet, so it starts once Openbox
+# has announced itself (_NET_SUPPORTING_WM_CHECK on the root window).
+wait_wm() {
+  local i
+  for i in $(seq 1 500); do
+    xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id' && return 0
+    sleep 0.01
+  done
+}
+
+wait_build_dock() { # the dock's rc is written by the background build_dock
+  local i
+  for i in $(seq 1 500); do [ -s "${STATE}/tint2rc" ] && return 0; sleep 0.01; done
+}
+
+all_up() {
+  display_up && pgrep -x openbox >/dev/null && { [ "${COMPOSITOR}" != 1 ] || pgrep -x picom >/dev/null; } \
+    && [ "$(pgrep -cx tint2)" -ge 2 ]
+}
+
+cmd="${1:-status}"
+mkdir -p "${STATE}"
+case "${cmd}" in
+  start)
+    if display_up; then echo "box-desktop: already running"; exit 0; fi
+    # Detach: the box entrypoint must not wait for the desktop.
+    # Its own session and process group, with the pid kept, so `stop` can end a start-up still in progress.
+    setsid "$0" _bring_up >"${STATE}/start.log" 2>&1 < /dev/null &
+    echo $! > "${STATE}/bringup.pid"
+    disown || true
+    echo "box-desktop: starting (log ${STATE}/start.log)"
+    ;;
+  wait)
+    secs="${2:-60}"
+    for _ in $(seq 1 $(( secs * 20 ))); do
+      if all_up && viewer_up; then echo ready; exit 0; fi
+      sleep 0.05
+    done
+    echo "box-desktop: not ready after ${secs}s" >&2; exit 1
+    ;;
+  status)
+    rc=0
+    for p in Xkasmvnc picom openbox tint2; do
+      # picom is not expected when the compositor is off (BOX_DESKTOP_COMPOSITOR=0), as in all_up.
+      if [ "${p}" = picom ] && [ "${COMPOSITOR}" != 1 ]; then continue; fi
+      if pgrep -x "${p}" >/dev/null; then echo "${p}: up"; else echo "${p}: down"; rc=1; fi
+    done
+    viewer_up && echo "viewer: 127.0.0.1:${VIEWER_PORT}" || { echo "viewer: down"; rc=1; }
+    exit "${rc}"
+    ;;
+  _bring_up)
+    bring_up
+    ;;
+  stop)
+    # First end a start-up still running (it would launch openbox, picom or tint2 after this returns).
+    if [ -r "${STATE}/bringup.pid" ]; then
+      bpid="$(cat "${STATE}/bringup.pid")"
+      [[ "${bpid}" =~ ^[0-9]+$ ]] && kill -- "-${bpid}" 2>/dev/null || true
+      rm -f "${STATE}/bringup.pid"
+    fi
+    pkill -x tint2 || true; pkill -x openbox || true; pkill -x picom || true
+    pkill -f "box-round" || true; pkill -f "box-active-app" || true
+    pkill -x Xkasmvnc || true
+    # Return only when the server is gone, so a start right after never meets the old one.
+    for _ in $(seq 1 100); do pgrep -x Xkasmvnc >/dev/null || break; sleep 0.05; done
+    ;;
+  restart)
+    "$0" stop; exec "$0" start
+    ;;
+  *)
+    echo "usage: box-desktop start|wait|status|stop|restart" >&2; exit 2
+    ;;
+esac

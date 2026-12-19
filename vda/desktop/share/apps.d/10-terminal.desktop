@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Shell in the box
+Exec=box-terminal
+Icon=/usr/local/share/box-desktop/icons/terminal-48.png
+Terminal=false
+Categories=Utility;
