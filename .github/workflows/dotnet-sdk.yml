@@ -2,34 +2,47 @@ name: dotnet-sdk
 
 on:
   pull_request:
-    paths: ["dotnet-sdk/**", ".github/workflows/dotnet-sdk.yml"]
+    paths: ["dotnet-sdk/**", "tests/dotnet-sdk/**", ".github/workflows/dotnet-sdk.yml"]
   push:
     branches: [master]
-    paths: ["dotnet-sdk/**", ".github/workflows/dotnet-sdk.yml"]
+    paths: ["dotnet-sdk/**", "tests/dotnet-sdk/**", ".github/workflows/dotnet-sdk.yml"]
 
 permissions:
   contents: read
 
 jobs:
   smoke:
-    name: smoke (.NET ${{ matrix.major }})
+    name: smoke (version ${{ matrix.version }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        major: ["8", "10"]
+        include:
+          - { version: "8.0", major: "8" }
+          - { version: "10.0", major: "10" }
+          - { version: "8.0.428", major: "8" }
     steps:
       - uses: actions/checkout@v4
       - name: Syntax
         run: |
-          bash -n dotnet-sdk/test/smoke.sh
-          python3 -m py_compile dotnet-sdk/test/run-layer.py
-          python3 -c 'import yaml; yaml.safe_load(open("dotnet-sdk/${{ matrix.major }}/layer.yaml"))'
+          bash -n dotnet-sdk/install.sh tests/dotnet-sdk/smoke.sh tests/dotnet-sdk/negative.sh
+          python3 -m py_compile tests/dotnet-sdk/run-layer.py
       - name: Base image (ubuntu:24.04, as sf/base)
-        run: docker build -f dotnet-sdk/test/Dockerfile -t sf-dotnet-sdk-test .
-      - name: Apply the layer and smoke test (as the box user)
+        run: docker build -f tests/dotnet-sdk/Dockerfile -t sf-dotnet-sdk-test .
+      - name: Apply the layer with version=${{ matrix.version }} and smoke test (as the box user)
         run: |
-          python3 dotnet-sdk/test/run-layer.py dotnet-sdk/${{ matrix.major }}/layer.yaml > /tmp/apply.sh
-          docker run --rm -v /tmp/apply.sh:/apply.sh:ro -v "$PWD/dotnet-sdk/test:/test:ro" sf-dotnet-sdk-test \
+          LAYER_PATH=/opt/sf/layers/sf/dotnet-sdk python3 tests/dotnet-sdk/run-layer.py dotnet-sdk/layer.yaml /home/box version=${{ matrix.version }} > /tmp/apply.sh
+          docker run --rm -v /tmp/apply.sh:/apply.sh:ro -v "$PWD/dotnet-sdk:/opt/sf/layers/sf/dotnet-sdk:ro" \
+            -v "$PWD/tests/dotnet-sdk:/test:ro" sf-dotnet-sdk-test \
             bash -c 'time . /apply.sh && du -sh "$HOME/.dotnet" && /test/smoke.sh ${{ matrix.major }} /tmp/w'
+  negative:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f tests/dotnet-sdk/Dockerfile -t sf-dotnet-sdk-test .
+      - name: Unlisted or malformed versions fail hard
+        run: |
+          docker run --rm -v "$PWD/dotnet-sdk:/opt/sf/layers/sf/dotnet-sdk:ro" -v "$PWD/tests/dotnet-sdk:/test:ro" \
+            sf-dotnet-sdk-test /test/negative.sh /opt/sf/layers/sf/dotnet-sdk/install.sh
