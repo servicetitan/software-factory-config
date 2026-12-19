@@ -40,6 +40,26 @@ What it is not:
 - It is amd64 only (KasmVNC and Chrome). On arm64 the install step installs nothing.
 - It is not password protected and not meant to be exposed outside the box.
 
+## Screenshots
+
+![The sf/vda desktop: wallpaper, menu bar and dock](docs/screenshots/desktop.png)
+
+*The empty desktop: wallpaper, menu bar at the top, dock at the bottom.*
+
+![Chrome on the desktop](docs/screenshots/chrome.png)
+
+*Chrome, with the title bar and the tabs in one row.*
+
+![The terminal window](docs/screenshots/terminal.png)
+
+*The terminal (`box-terminal`), with the `MacLike` title bar.*
+
+![A smaller Chrome window with its shadow](docs/screenshots/window-shadow.png)
+
+*A smaller window, to show the soft picom shadow.*
+
+All four are real 1920x1200 screenshots from a box, scaled down to 1600 px wide.
+
 ## Quick start
 
 ### 1. Add the layer to a profile
@@ -219,6 +239,10 @@ All settings are environment variables. Set them where `box-desktop` runs (for e
 ## Look and feel
 
 The window dressing follows macOS.
+
+![Chrome's traffic lights, zoomed 4x](docs/screenshots/traffic-lights.png)
+
+*Chrome's red, yellow and green window buttons, in one row with the tabs (zoomed 4x).*
 
 - **Chrome:** it draws its own title bar with the tabs in it, so the title bar and the tabs are **one row**. Its window
   buttons come from the `MacLike` GTK theme: red, yellow and green circles (`#ff5f57`, `#febc2e`, `#28c840`) on the left.
