@@ -33,6 +33,7 @@ class X:
         num = DISPLAY.split(":")[1].split(".")[0]
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(f"/tmp/.X11-unix/X{num}")
+        self.seq = 0  # requests sent so far (16 bits on the wire): replies and errors name theirs
         self.s.sendall(struct.pack("<BxHHHHxx", 0x6c, 11, 0, 0, 0))
         head = self._read(8)
         if head[0] != 1:
@@ -55,19 +56,25 @@ class X:
             buf += chunk
         return buf
 
+    def _send(self, data):
+        """Send one request; every request is counted, so errors can be told apart."""
+        self.seq = (self.seq + 1) & 0xFFFF
+        self.s.sendall(data)
+
     def _reply(self):
-        """Next reply, or None if the request errored. Events (not expected) are skipped."""
+        """Reply to the last request, or None if that request errored. Events are skipped, and so are
+        errors of earlier requests that have no reply (a SetShape on a window that has since closed)."""
         while True:
             h = self._read(32)
             if h[0] == 1:
                 extra = struct.unpack("<I", h[4:8])[0] * 4
                 return h, (self._read(extra) if extra else b"")
-            if h[0] == 0:
+            if h[0] == 0 and struct.unpack("<H", h[2:4])[0] == self.seq:
                 return None
 
     def _extension(self, name):
         pad = (-len(name)) & 3
-        self.s.sendall(struct.pack("<BxHH2x", 98, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
+        self._send(struct.pack("<BxHH2x", 98, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
         r = self._reply()
         if not r or not r[0][8]:
             raise SystemExit(f"box-round: {name.decode()} extension missing")
@@ -75,12 +82,12 @@ class X:
 
     def _atom(self, name):
         pad = (-len(name)) & 3
-        self.s.sendall(struct.pack("<BBHH2x", 16, 0, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
+        self._send(struct.pack("<BBHH2x", 16, 0, 2 + (len(name) + pad) // 4, len(name)) + name + b"\0" * pad)
         r = self._reply()
         return struct.unpack("<I", r[0][8:12])[0] if r else 0
 
     def children(self, window):
-        self.s.sendall(struct.pack("<BxHI", 15, 2, window))
+        self._send(struct.pack("<BxHI", 15, 2, window))
         r = self._reply()
         if not r:
             return []
@@ -89,12 +96,12 @@ class X:
 
     def mapped_managed(self, window):
         """True for a viewable window that is not override-redirect (a managed frame)."""
-        self.s.sendall(struct.pack("<BxHI", 3, 2, window))
+        self._send(struct.pack("<BxHI", 3, 2, window))
         r = self._reply()
         return bool(r) and r[0][26] == 2 and r[0][27] == 0
 
     def geometry(self, window):
-        self.s.sendall(struct.pack("<BxHI", 14, 2, window))
+        self._send(struct.pack("<BxHI", 14, 2, window))
         r = self._reply()
         if not r:
             return None
@@ -102,7 +109,7 @@ class X:
         return x, y, w, h, border
 
     def window_types(self, window):
-        self.s.sendall(struct.pack("<BBHIIIII", 20, 0, 6, window, self.type_atom, 0, 0, 16))
+        self._send(struct.pack("<BBHIIIII", 20, 0, 6, window, self.type_atom, 0, 0, 16))
         r = self._reply()
         if not r or r[0][1] != 32:
             return set()
@@ -112,7 +119,7 @@ class X:
     def set_shape(self, window, rects):
         body = b"".join(struct.pack("<hhHH", *r) for r in rects)
         req = struct.pack("<BBHBBBxIhh", self.shape, 1, 4 + 2 * len(rects), 0, 0, 3, window, 0, 0)
-        self.s.sendall(req + body)
+        self._send(req + body)
 
 
 def rounded_rects(w, h, r):

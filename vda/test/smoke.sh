@@ -30,6 +30,34 @@ procs_up() {
 cpu_ticks() { cat /proc/[0-9]*/stat 2>/dev/null | sed 's/^.*) //' | awk '{s+=$12+$13} END{print s+0}'; }
 pss_kib() { cat /proc/[0-9]*/smaps_rollup 2>/dev/null | awk '/^Pss:/{s+=$2} END{print s+0}'; }
 
+# --- box-round keeps its request/reply pairing when an earlier request errored (no X needed) -------------------------
+# A SetShape on a window that closed makes the server queue a BadWindow error that has no reply to wait for. The
+# next request's reply must still be read as its own, not the error taken for it.
+python3 -I - "$(command -v box-round)" <<'PY'
+import socket, struct, sys
+src = open(sys.argv[1]).read().rsplit("sys.exit(main())", 1)[0]
+ns = {}; exec(compile(src, "box-round", "exec"), ns)
+a, b = socket.socketpair()
+x = object.__new__(ns["X"]); x.s = a; x.seq = 0
+x._send(b"\0" * 8); x._send(b"\0" * 8)     # request 1 (no reply: it will error), request 2 (wants a reply)
+err = struct.pack("<BBHIHBB", 0, 3, 1, 0, 0, 0, 0).ljust(32, b"\0")             # BadWindow for request 1
+rep = struct.pack("<BBHI", 1, 0, 2, 0).ljust(32, b"\0")                          # reply of request 2
+b.sendall(err + rep)
+r = x._reply()
+assert r is not None and r[0][0] == 1, "stale error was taken for the reply"
+x._send(b"\0" * 8)                                                              # request 3 errors: None
+b.sendall(struct.pack("<BBHI", 0, 3, 3, 0).ljust(32, b"\0"))
+assert x._reply() is None, "own error not reported"
+PY
+check box_round_error_pairing $?
+
+# --- a start that is stopped at once leaves nothing behind ------------------------------------------------------------
+# (stop must end the start-up too, or openbox, picom and tint2 appear after it returned)
+mkdir -p /tmp/desktop; echo STALE > /tmp/desktop/tint2rc   # a stale dock rc of an earlier run
+box-desktop start >/dev/null; box-desktop stop; sleep 2
+! pgrep -x 'Xkasmvnc|openbox|picom|tint2' >/dev/null; check stop_during_start $?
+echo STALE > /tmp/desktop/tint2rc
+
 # --- start, and time it -------------------------------------------------------------------------------------------
 t0=$(now_ms)
 box-desktop start >/dev/null
@@ -47,6 +75,9 @@ say "all_procs_up_ms=${procs_ms:-timeout}"
 [ -n "${viewer_ms}" ] && [ "${viewer_ms}" -le $(( MAX_VIEWER_S * 1000 )) ]; check viewer_http200 $? "${viewer_ms:-timeout}ms (max ${MAX_VIEWER_S}s)"
 [ -n "${procs_ms}" ] && [ "${procs_ms}" -le $(( MAX_PROCS_S * 1000 )) ]; check procs_up $? "${procs_ms:-timeout}ms (max ${MAX_PROCS_S}s)"
 box-desktop wait 30 >/dev/null; check box_desktop_wait $?
+# The stale dock rc planted before the start was replaced, and the new one is complete (no .new left behind).
+! grep -q STALE /tmp/desktop/tint2rc && grep -q '^launcher_item_app' /tmp/desktop/tint2rc && [ ! -e /tmp/desktop/tint2rc.new ]; check dock_rc_fresh $?
+! grep -q 'did not start' /tmp/desktop/start.log; check display_wait $?
 box-desktop status >/dev/null; check box_desktop_status $?
 
 # --- idle CPU and RAM (after things settle) ----------------------------------------------------------------------
@@ -88,5 +119,11 @@ say "chrome_luma_spread=${sp}"
 
 box-desktop stop; sleep 0.3
 pgrep -x Xkasmvnc >/dev/null; [ $? -ne 0 ]; check stop $?
+
+# --- without the compositor, status is still healthy ----------------------------------------------------------------
+BOX_DESKTOP_COMPOSITOR=0 box-desktop start >/dev/null
+BOX_DESKTOP_COMPOSITOR=0 box-desktop wait 30 >/dev/null; check nocompositor_wait $?
+BOX_DESKTOP_COMPOSITOR=0 box-desktop status >/dev/null; check nocompositor_status $?
+box-desktop stop; sleep 0.3
 [ "${fail}" = 0 ] && say "SMOKE OK" || say "SMOKE FAILED"
 exit "${fail}"

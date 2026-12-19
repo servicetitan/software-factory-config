@@ -35,6 +35,7 @@ x_ready() { xset q >/dev/null 2>&1; }
 launch() { # name cmd...
   local name="$1"; shift
   setsid nohup "$@" >"${STATE}/${name}.log" 2>&1 < /dev/null &
+  LAUNCHED=$!  # the pid stays the same through setsid and nohup (neither forks here), so it can be watched
 }
 
 # Fill the dock template from the launcher drop-ins. The panel is 62 px per icon plus 38.
@@ -48,7 +49,8 @@ build_dock() {
   for f in "${files[@]}"; do echo "launcher_item_app = ${f}" >> "${STATE}/launchers"; done
   sed -e "s|@PANEL_WIDTH@|$(( ${#files[@]} * 62 + 38 ))|" \
       -e "/^@LAUNCHERS@\$/{" -e "r ${STATE}/launchers" -e "d" -e "}" \
-      "${SHARE}/tint2rc" > "${STATE}/tint2rc"
+      "${SHARE}/tint2rc" > "${STATE}/tint2rc.new"
+  mv -f "${STATE}/tint2rc.new" "${STATE}/tint2rc"  # atomic: a reader sees the whole file or none
 }
 
 # tint2 runs its executor (the menu bar's focused-app label) in a forked child that closes every
@@ -61,6 +63,8 @@ tint2_launch() { # name rc
 bring_up() {
   # A restarted container leaves X's socket and lock behind. Clear them first.
   rm -f "/tmp/.X11-unix/X${NUM}" "/tmp/.X${NUM}-lock"
+  # The previous run's dock rc must not satisfy wait_build_dock.
+  rm -f "${STATE}/tint2rc" "${STATE}/tint2rc.new"
   mkdir -p "${HOME}/.vnc" "${HOME}/.config/openbox" "${WORKSPACE}/.desktop/shots" 2>/dev/null || true
   touch "${HOME}/.vnc/.de-funct"
   # The dock template needs only files, so it is built while X comes up.
@@ -73,10 +77,11 @@ bring_up() {
     -interface 127.0.0.1 -websocketPort "${VIEWER_PORT}" \
     -httpd /usr/share/kasmvnc/www -SecurityTypes None -disableBasicAuth \
     -sslOnly=0 -publicIP 127.0.0.1 -FreeKeyMappings -AcceptSetDesktopSize=0 "${GLX_OFF[@]}"
-  local i
+  local i xpid="${LAUNCHED}"
   for i in $(seq 1 1500); do  # up to 30 s at 20 ms
     x_ready && break
-    pgrep -x Xkasmvnc >/dev/null || break
+    # Give up only when the server's process is gone. It is not named Xkasmvnc until setsid and nohup have exec'd it.
+    kill -0 "${xpid}" 2>/dev/null || break
     sleep 0.02
   done
   x_ready || { echo "box-desktop: display did not start; see ${STATE}/xvnc.log" >&2; return 1; }
@@ -146,7 +151,9 @@ case "${cmd}" in
   start)
     if display_up; then echo "box-desktop: already running"; exit 0; fi
     # Detach: the box entrypoint must not wait for the desktop.
-    ( bring_up ) >"${STATE}/start.log" 2>&1 < /dev/null &
+    # Its own session and process group, with the pid kept, so `stop` can end a start-up still in progress.
+    setsid "$0" _bring_up >"${STATE}/start.log" 2>&1 < /dev/null &
+    echo $! > "${STATE}/bringup.pid"
     disown || true
     echo "box-desktop: starting (log ${STATE}/start.log)"
     ;;
@@ -161,12 +168,23 @@ case "${cmd}" in
   status)
     rc=0
     for p in Xkasmvnc picom openbox tint2; do
+      # picom is not expected when the compositor is off (BOX_DESKTOP_COMPOSITOR=0), as in all_up.
+      if [ "${p}" = picom ] && [ "${COMPOSITOR}" != 1 ]; then continue; fi
       if pgrep -x "${p}" >/dev/null; then echo "${p}: up"; else echo "${p}: down"; rc=1; fi
     done
     viewer_up && echo "viewer: 127.0.0.1:${VIEWER_PORT}" || { echo "viewer: down"; rc=1; }
     exit "${rc}"
     ;;
+  _bring_up)
+    bring_up
+    ;;
   stop)
+    # First end a start-up still running (it would launch openbox, picom or tint2 after this returns).
+    if [ -r "${STATE}/bringup.pid" ]; then
+      bpid="$(cat "${STATE}/bringup.pid")"
+      [[ "${bpid}" =~ ^[0-9]+$ ]] && kill -- "-${bpid}" 2>/dev/null || true
+      rm -f "${STATE}/bringup.pid"
+    fi
     pkill -x tint2 || true; pkill -x openbox || true; pkill -x picom || true
     pkill -f "box-round" || true; pkill -f "box-active-app" || true
     pkill -x Xkasmvnc || true
