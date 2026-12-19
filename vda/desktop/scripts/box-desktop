@@ -13,8 +13,10 @@ NUM="${BOX_DESKTOP_DISPLAY_NUM:-99}"
 export DISPLAY=":${NUM}"
 GEOMETRY="${BOX_DESKTOP_GEOMETRY:-1920x1200}"
 VIEWER_PORT="${BOX_DESKTOP_VIEWER_PORT:-6901}"
-# The desktop colour. A neutral dark placeholder; the real look is picked later.
+# The desktop background: the wallpaper image, scaled to fill the screen. BOX_DESKTOP_WALLPAPER=none turns the
+# image off, or names another image file. BOX_DESKTOP_BG is the plain colour used then (or if the file is missing).
 BG="${BOX_DESKTOP_BG:-#1c1e24}"
+WALLPAPER="${BOX_DESKTOP_WALLPAPER:-/usr/local/share/box-desktop/wallpaper.jpg}"
 SHARE=/usr/local/share/box-desktop
 PROFILE_DESKTOP="${BOX_DESKTOP_PROFILE_DIR:-/opt/profile/desktop}"
 STATE="${BOX_DESKTOP_STATE:-/tmp/desktop}"
@@ -80,15 +82,22 @@ bring_up() {
   x_ready || { echo "box-desktop: display did not start; see ${STATE}/xvnc.log" >&2; return 1; }
 
   # Independent of each other, all at once:
-  # Desktop colour: a 1x1 PNG of that colour, set as the root pixmap by feh. (xsetroot -solid sets only
-  # the root's pixel, which picom does not read, so the desktop would be black under the compositor.)
-  ( python3 -I -c '
+  # Desktop background, set as the root pixmap by feh (xsetroot -solid sets only the root's pixel, which picom
+  # does not read, so the desktop would be black under the compositor). The image fills the screen; with none or
+  # a missing file, a 1x1 PNG of the plain colour is used instead.
+  (
+    if [ "${WALLPAPER}" != none ] && [ -r "${WALLPAPER}" ]; then
+      feh --no-fehbg --bg-fill "${WALLPAPER}"
+    else
+      python3 -I -c '
 import struct, sys, zlib
 h = sys.argv[1].lstrip("#"); rgb = bytes(int(h[i:i + 2], 16) for i in (0, 2, 4))
 def chunk(t, d): c = struct.pack(">I", len(d)) + t + d; return c + struct.pack(">I", zlib.crc32(t + d))
 open(sys.argv[2], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
   + chunk(b"IDAT", zlib.compress(b"\x00" + rgb)) + chunk(b"IEND", b""))' "${BG}" "${STATE}/bg.png" \
-    && feh --no-fehbg --bg-scale "${STATE}/bg.png" ) &
+        && feh --no-fehbg --bg-tile "${STATE}/bg.png"
+    fi
+  ) &
   # Font rendering for toolkits that read X resources (GTK falls back to them with no
   # XSETTINGS daemon): grayscale anti-aliasing, light hinting, 96 dpi. Matches fontconfig.conf.
   printf 'Xft.antialias: 1\nXft.hinting: 1\nXft.hintstyle: hintslight\nXft.rgba: none\nXft.lcdfilter: lcdnone\nXft.dpi: 96\n' | xrdb -merge &

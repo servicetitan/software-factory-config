@@ -10,7 +10,8 @@ A virtual desktop for a Software Factory box (Profiles v2 layer, v2 only). The v
 - A dock (tint2, bottom centre) and a menu bar with the focused app and the clock (tint2, top).
 - picom for soft window shadows, and rounded window corners (`box-round`).
 - Google Chrome (stable, installed from Google's apt index, checked by sha256), xterm and Mousepad.
-- A plain dark desktop colour. It is a placeholder: set another with `BOX_DESKTOP_BG`.
+- A dark, blurred photo as the wallpaper (see Credits). `BOX_DESKTOP_WALLPAPER=none` turns it off, or give a path to another
+  image; `BOX_DESKTOP_BG` is the plain colour used then.
 
 It starts in about a second and idles at about 0% CPU.
 
@@ -40,7 +41,7 @@ the layer and from the profile are sorted together by file name.
 | `xin move\|click\|dclick\|drag\|type\|key\|scroll …` | Mouse and keyboard through XTEST. A coordinate with a decimal point is a fraction of the screen. |
 
 Settings (environment): `BOX_DESKTOP_DISPLAY_NUM` (99), `BOX_DESKTOP_GEOMETRY` (1920x1200), `BOX_DESKTOP_VIEWER_PORT` (6901),
-`BOX_DESKTOP_BG` (`#1c1e24`), `BOX_DESKTOP_PROFILE_DIR` (`/opt/profile/desktop`), `BOX_DESKTOP_COMPOSITOR=0` (no picom: no shadows,
+`BOX_DESKTOP_WALLPAPER` (the bundled image; `none` or a path), `BOX_DESKTOP_BG` (`#1c1e24`, used without an image), `BOX_DESKTOP_PROFILE_DIR` (`/opt/profile/desktop`), `BOX_DESKTOP_COMPOSITOR=0` (no picom: no shadows,
 opaque dock, about 10 MiB less), `BOX_DESKTOP_GLX=1` (keep the X server's GLX extension; off by default because it loads Mesa's
 software GL, about 45 MiB, which nothing here uses).
 
@@ -79,9 +80,15 @@ Nothing below is vendored in this repo; apt or the vendor's site provides it at 
 | Inter, JetBrains Mono fonts | SIL OFL 1.1 | apt (`fonts-inter`, `fonts-jetbrains-mono`) |
 | DejaVu fonts | Bitstream Vera / public-domain licence | apt |
 | Adwaita and hicolor icon themes | LGPL-3.0 / CC-BY-SA-3.0 and GPL-2.0 | apt |
+| Wallpaper `wallpaper.jpg` (photo by Dirk Lach, edited) | Unsplash License | Bundled in this repo, 175 KB |
 | ffmpeg | LGPL-2.1+ / GPL-2.0+ (Ubuntu build) | apt |
 
 Files in this folder are original to this repo: the scripts, the MacLike Openbox theme (traffic-light masks from
 `share/theme/make-buttons.py`), the dock icons (drawn by `share/icons/make-icons.py`), the tint2 and picom configs and the
 fontconfig file. `share/openbox/rc.xml` started from Openbox's stock `rc.xml` (GPL-2.0) and is distributed under the same
-terms. There is no wallpaper image.
+terms. The wallpaper is described under Credits.
+
+## Credits
+
+Wallpaper: photo by Dirk Lach, https://unsplash.com/photos/RYGq_PGtPPk, [Unsplash License](https://unsplash.com/license)
+(free to use; not an Unsplash+ photo). Edited (blur, darkened, cropped 16:9, grain): see `tools/wallpaper/`.
