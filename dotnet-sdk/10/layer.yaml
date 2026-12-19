@@ -1,0 +1,26 @@
+# sf/dotnet-sdk:10: the .NET 10 SDK (LTS) in a Profiles v2 box (Linux x64), installed in the box user's home.
+# Public nuget.org only: no private feed, no key. See ../README.md.
+schemaVersion: 1.1.0
+kind: Layer
+name: sf/dotnet-sdk
+env:
+  DOTNET_ROOT: /home/box/.dotnet
+  PATH: /home/box/.dotnet:/home/box/.dotnet/tools:/usr/local/bin:/usr/bin:/bin
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+steps:
+  # To change the .NET version, edit V and SHA below (the only two places) and publish under a new tag.
+  # Steps run as the box user, so the SDK goes in $HOME/.dotnet (no root, no apt). The tarball is pinned by exact
+  # version and its sha512 is checked (the value Microsoft publishes in the 8.0 release metadata).
+  - name: sdk
+    run: >-
+      set -e; V=10.0.405;
+      SHA=04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5;
+      T="$(mktemp -d)";
+      curl -fsSL --retry 5 -o "$T/sdk.tar.gz" "https://builds.dotnet.microsoft.com/dotnet/Sdk/$V/dotnet-sdk-$V-linux-x64.tar.gz";
+      echo "$SHA  $T/sdk.tar.gz" | sha512sum -c -;
+      mkdir -p "$HOME/.dotnet" && tar -xzf "$T/sdk.tar.gz" -C "$HOME/.dotnet" && rm -rf "$T";
+      "$HOME/.dotnet/dotnet" --version
+  - name: check
+    run: dotnet --version
