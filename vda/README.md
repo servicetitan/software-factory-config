@@ -86,13 +86,15 @@ Then open the viewer (see [Open the viewer](#open-the-viewer)).
 
 ### Status
 
-The layer is in this repo, and its CI is green. **At the time of writing it is not yet published to the SF registry**, so
-`sf/vda:<tag>` does not resolve yet. Use the tag that was published once it is. Also, current Profiles v2 refuses a
-`version:` key in a `layer.yaml` (the tag is given at publish time, with `sf publish --tag`), and this layer's
-`layer.yaml` still has one. Remove that line when you publish.
+The layer is in this repo, and its CI is green. It is not yet published to the SF registry, so `sf/vda:<tag>` does not
+resolve yet. The layer's tag is set at publish time, so `layer.yaml` has no `version:`:
 
-The syntax above comes from the Profiles v2 manifest parser in the `software-factory` repo (`profile.yaml` and
-`layer.yaml` rules). It was not tested here against a live registry.
+```bash
+sf publish -f vda/layer.yaml --tag <tag> --visibility public
+```
+
+The syntax above comes from the Profiles v2 manifest parser and the `sf publish` command in the `software-factory` repo.
+It was not tested here against a live registry.
 
 ## Using the desktop
 
