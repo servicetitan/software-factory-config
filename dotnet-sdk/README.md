@@ -33,7 +33,7 @@ Pin an exact version for repeatable boxes; a channel moves when Microsoft ships 
   download does not match, or the installed `dotnet --version` is not the version asked for.
 - Env: `DOTNET_ROOT`, `PATH` (`~/.dotnet` and `~/.dotnet/tools` first), `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`,
   `DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`, and `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (sf/base has no libicu, and a step can't
-  install it).
+  install it), with `DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY=false` so `dotnet new` doesn't print dozens of "Locale ... does not match any known cultures" warnings.
 - About 580 MB on disk, about 10 s to install on a box.
 
 ## Checkpoints
