@@ -6,7 +6,7 @@ Shared Software Factory Profiles v2 layers (VDA, harnesses, docker…), publishe
 
 | Layer | What it is |
 |---|---|
-| [`sf/vda`](vda/README.md) | A virtual desktop: KasmVNC viewer, Openbox, dock and menu bar, Google Chrome, `box-*` commands. |
+| [`sf/vda`](vda/README.md) | A virtual desktop: KasmVNC viewer, Openbox, dock and menu bar, Google Chrome, `box-*` commands. See [`vda/README.md`](vda/README.md) for how to use it, configure it and test it. |
 
 ## Contributing
 
