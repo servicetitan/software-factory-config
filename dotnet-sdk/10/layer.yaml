@@ -12,7 +12,7 @@ env:
 steps:
   # To change the .NET version, edit V and SHA below (the only two places) and publish under a new tag.
   # Steps run as the box user, so the SDK goes in $HOME/.dotnet (no root, no apt). The tarball is pinned by exact
-  # version and its sha512 is checked (the value Microsoft publishes in the 8.0 release metadata).
+  # version and its sha512 is checked (the value Microsoft publishes in the 10.0 release metadata).
   - name: sdk
     run: >-
       set -e; V=10.0.405;
@@ -20,7 +20,10 @@ steps:
       T="$(mktemp -d)";
       curl -fsSL --retry 5 -o "$T/sdk.tar.gz" "https://builds.dotnet.microsoft.com/dotnet/Sdk/$V/dotnet-sdk-$V-linux-x64.tar.gz";
       echo "$SHA  $T/sdk.tar.gz" | sha512sum -c -;
-      mkdir -p "$HOME/.dotnet" && tar -xzf "$T/sdk.tar.gz" -C "$HOME/.dotnet" && rm -rf "$T";
+      rm -rf "$HOME/.dotnet";
+      mkdir -p "$HOME/.dotnet";
+      tar -xzf "$T/sdk.tar.gz" -C "$HOME/.dotnet";
+      rm -rf "$T";
       "$HOME/.dotnet/dotnet" --version
   - name: check
     run: dotnet --version

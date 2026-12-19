@@ -20,7 +20,10 @@ steps:
       T="$(mktemp -d)";
       curl -fsSL --retry 5 -o "$T/sdk.tar.gz" "https://builds.dotnet.microsoft.com/dotnet/Sdk/$V/dotnet-sdk-$V-linux-x64.tar.gz";
       echo "$SHA  $T/sdk.tar.gz" | sha512sum -c -;
-      mkdir -p "$HOME/.dotnet" && tar -xzf "$T/sdk.tar.gz" -C "$HOME/.dotnet" && rm -rf "$T";
+      rm -rf "$HOME/.dotnet";
+      mkdir -p "$HOME/.dotnet";
+      tar -xzf "$T/sdk.tar.gz" -C "$HOME/.dotnet";
+      rm -rf "$T";
       "$HOME/.dotnet/dotnet" --version
   - name: check
     run: dotnet --version
