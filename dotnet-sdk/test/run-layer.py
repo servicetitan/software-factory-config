@@ -14,4 +14,4 @@ for k, v in (doc.get("env") or {}).items():
     print(f"export {k}={shlex.quote(sub(str(v)))}")
 for s in doc["steps"]:
     print(f"echo '=== step: {s['name']}'")
-    print(f"bash -c {shlex.quote(s['run'])}")
+    print(f"bash -c {shlex.quote(s['run'])} || exit 1")  # a failed step stops the run, even where `set -e` is off (in a && list)

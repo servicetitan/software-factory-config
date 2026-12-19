@@ -12,19 +12,24 @@ permissions:
 
 jobs:
   smoke:
+    name: smoke (.NET ${{ matrix.major }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        major: ["8", "10"]
     steps:
       - uses: actions/checkout@v4
       - name: Syntax
         run: |
           bash -n dotnet-sdk/test/smoke.sh
           python3 -m py_compile dotnet-sdk/test/run-layer.py
-          python3 -c 'import yaml; yaml.safe_load(open("dotnet-sdk/layer.yaml"))'
+          python3 -c 'import yaml; yaml.safe_load(open("dotnet-sdk/${{ matrix.major }}/layer.yaml"))'
       - name: Base image (ubuntu:24.04, as sf/base)
         run: docker build -f dotnet-sdk/test/Dockerfile -t sf-dotnet-sdk-test .
       - name: Apply the layer and smoke test (as the box user)
         run: |
-          python3 dotnet-sdk/test/run-layer.py dotnet-sdk/layer.yaml > /tmp/apply.sh
+          python3 dotnet-sdk/test/run-layer.py dotnet-sdk/${{ matrix.major }}/layer.yaml > /tmp/apply.sh
           docker run --rm -v /tmp/apply.sh:/apply.sh:ro -v "$PWD/dotnet-sdk/test:/test:ro" sf-dotnet-sdk-test \
-            bash -c 'time . /apply.sh && du -sh "$HOME/.dotnet" && /test/smoke.sh /tmp/w'
+            bash -c 'time . /apply.sh && du -sh "$HOME/.dotnet" && /test/smoke.sh ${{ matrix.major }} /tmp/w'
