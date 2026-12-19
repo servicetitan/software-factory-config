@@ -1,0 +1,25 @@
+# sf/dotnet-sdk: the .NET SDK in a Profiles v2 box (Linux x64), installed in the box user's home. One layer, the SDK
+# version is an input. Public nuget.org only: no private feed, no key. See README.md.
+schemaVersion: 1.1.0
+kind: Layer
+name: sf/dotnet-sdk
+inputs:
+  - name: version
+    type: string
+    default: "10.0"
+    description: "SDK to install: an exact version (8.0.428, 10.0.405) or a channel (8.0, 10.0: its latest SDK)."
+env:
+  DOTNET_ROOT: /home/box/.dotnet
+  PATH: /home/box/.dotnet:/home/box/.dotnet/tools:/usr/local/bin:/usr/bin:/bin
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+  # sf/base has no libicu (and a step can't apt-get as the box user), so .NET runs in invariant-culture mode.
+  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+steps:
+  # install.sh looks the version up in Microsoft's release metadata, takes the sha512 from there, and fails if the
+  # version isn't listed or the download doesn't match. Steps run as the box user: it installs in $HOME/.dotnet.
+  - name: sdk
+    run: bash ${{ layer.path }}/install.sh '${{ inputs.version }}'
+  - name: check
+    run: dotnet --version
