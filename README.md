@@ -7,6 +7,7 @@ Shared Software Factory Profiles v2 layers (VDA, harnesses, docker…), publishe
 | Layer | What it is |
 |---|---|
 | [`sf/vda`](vda/README.md) | A virtual desktop: KasmVNC viewer, Openbox, dock and menu bar, Google Chrome, `box-*` commands. See [`vda/README.md`](vda/README.md) for how to use it, configure it and test it. |
+| [`sf/appetize-phone`](appetize-phone/README.md) | An iPhone window on the `sf/vda` desktop: the Appetize cloud phone stream of a public share link, opened with `box-emulator open`. No token, no secrets. |
 
 ## Contributing
 

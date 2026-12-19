@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# box-emulator: the iPhone window on the box desktop. A headed Chrome window (box-chrome, from sf/vda) in app mode,
+# showing the Appetize cloud phone stream of a public share link. No API token, no login.
+#   box-emulator open     open the window (does nothing if it is already open)
+#   box-emulator close    close it
+#   box-emulator status   open or closed; exit code 0 if open, 1 if not
+set -euo pipefail
+
+conf="${BOX_EMULATOR_CONFIG:-${HOME}/.config/box-emulator/env}"
+# shellcheck disable=SC1090
+[ -r "${conf}" ] && . "${conf}"
+key="${APPETIZE_PUBLIC_KEY:-}"
+device="${APPETIZE_DEVICE:-iphone16pro}"
+os="${APPETIZE_OS_VERSION:-26.0}"
+height="${BOX_EMULATOR_HEIGHT:-980}"                 # window content height; fits above the dock
+ratio_num=1206; ratio_den=2622                       # iPhone 16 Pro screen, width/height
+profile="${BOX_EMULATOR_PROFILE:-${HOME}/.desktop/emulator-ios}"
+export DISPLAY="${DISPLAY:-:99}"
+
+usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2; }
+running() { pgrep -f -- "--user-data-dir=${profile}" >/dev/null 2>&1; }
+
+cmd="${1:-}"
+case "${cmd}" in
+  open)
+    command -v box-chrome >/dev/null || { echo "box-emulator: box-chrome not found; add sf/vda before sf/appetize-phone" >&2; exit 1; }
+    [ -n "${key}" ] || { echo "box-emulator: no Appetize public key (layer input publicKey)" >&2; exit 1; }
+    box-desktop status >/dev/null 2>&1 || { echo "box-emulator: the desktop is not running (box-desktop start)" >&2; exit 1; }
+    if running; then echo "box-emulator: already open"; exit 0; fi
+    width=$((height * ratio_num / ratio_den))
+    geometry="${BOX_DESKTOP_GEOMETRY:-1920x1200}"; screen_w="${geometry%x*}"
+    size="${BOX_EMULATOR_SIZE:-${width},${height}}"
+    pos="${BOX_EMULATOR_POS:-$((screen_w - 70 - width - 60)),70}"
+    url="https://appetize.io/embed/${key}?device=${device}&osVersion=${os}&scale=auto&autoplay=true&centered=both&toolbar=false"
+    log="${TMPDIR:-/tmp}/box-emulator.log"
+    BOX_CHROME_PROFILE="${profile}" nohup box-chrome "--app=${url}" "--window-size=${size}" "--window-position=${pos}" >"${log}" 2>&1 &
+    for _ in $(seq 1 20); do running && { echo "box-emulator: open (${device}, iOS ${os})"; exit 0; }; sleep 0.5; done
+    echo "box-emulator: Chrome did not start; see ${log}" >&2; exit 1 ;;
+  close)
+    pkill -f -- "--user-data-dir=${profile}" 2>/dev/null || true
+    for _ in $(seq 1 10); do running || { echo "box-emulator: closed"; exit 0; }; sleep 0.5; done
+    pkill -9 -f -- "--user-data-dir=${profile}" 2>/dev/null || true
+    echo "box-emulator: closed" ;;
+  status)
+    if running; then echo "open (${device}, iOS ${os})"; else echo "closed"; exit 1; fi ;;
+  -h|--help|help) usage ;;
+  *) usage; exit 2 ;;
+esac
