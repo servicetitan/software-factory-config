@@ -41,6 +41,6 @@ commands. `test/smoke.sh` then checks `dotnet --version` is 8.0.x, telemetry is 
 any Linux x64 box with python3-yaml:
 
 ```bash
-python3 dotnet-sdk/test/run-layer.py dotnet-sdk/layer.yaml "$HOME/layer-home" > /tmp/apply.sh && bash /tmp/apply.sh
-eval "$(sed -n 2,7p /tmp/apply.sh)" && dotnet-sdk/test/smoke.sh /tmp/w   # same env as the layer
+python3 dotnet-sdk/test/run-layer.py dotnet-sdk/layer.yaml "$HOME/layer-home" > /tmp/apply.sh
+bash -c '. /tmp/apply.sh && dotnet-sdk/test/smoke.sh /tmp/w'   # the layer's env and steps, then the smoke test
 ```

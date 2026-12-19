@@ -27,4 +27,4 @@ jobs:
         run: |
           python3 dotnet-sdk/test/run-layer.py dotnet-sdk/layer.yaml > /tmp/apply.sh
           docker run --rm -v /tmp/apply.sh:/apply.sh:ro -v "$PWD/dotnet-sdk/test:/test:ro" sf-dotnet-sdk-test \
-            bash -c 'time bash /apply.sh && du -sh "$HOME/.dotnet" && /test/smoke.sh /tmp/w'
+            bash -c 'time . /apply.sh && du -sh "$HOME/.dotnet" && /test/smoke.sh /tmp/w'

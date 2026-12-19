@@ -10,6 +10,7 @@ env:
   DOTNET_NOLOGO: "1"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
 steps:
+  # To change the .NET version, edit V and SHA below (the only two places) and publish under a new tag.
   # Steps run as the box user, so the SDK goes in $HOME/.dotnet (no root, no apt). The tarball is pinned by exact
   # version and its sha512 is checked (the value Microsoft publishes in the 8.0 release metadata).
   - name: sdk
