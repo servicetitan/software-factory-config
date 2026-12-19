@@ -53,13 +53,12 @@ cp -a "${SRC}/share/." /usr/local/share/box-desktop/
 # MacLike theme (traffic-light buttons, light title bars) and the fontconfig defaults: grayscale
 # anti-aliasing, Inter and JetBrains Mono as the sans and monospace fonts.
 cp -a /usr/local/share/box-desktop/theme/MacLike /usr/share/themes/MacLike
-rm -rf /usr/local/share/box-desktop/theme
 rm -f /usr/local/share/box-desktop/icons/make-icons.py   # a dev tool, not part of the image
 # GTK settings: traffic lights on the left (gtk-decoration-layout) and the MacLike GTK theme (which came
 # with the theme folder above). Chrome, with its own title bar, takes its window buttons from it.
-install -D -m 0644 /usr/local/share/box-desktop/gtk/settings.ini /etc/gtk-3.0/settings.ini
-install -D -m 0644 /usr/local/share/box-desktop/gtk/settings.ini /etc/gtk-4.0/settings.ini
-rm -rf /usr/local/share/box-desktop/gtk
+install -D -m 0644 /usr/local/share/box-desktop/theme/gtk/settings.ini /etc/gtk-3.0/settings.ini
+install -D -m 0644 /usr/local/share/box-desktop/theme/gtk/settings.ini /etc/gtk-4.0/settings.ini
+rm -rf /usr/local/share/box-desktop/theme
 # Chrome's managed policy: the browser refuses cloud metadata, cluster-internal names
 # and the viewer port.
 install -D -m 0644 /usr/local/share/box-desktop/chrome-policy.json /etc/opt/chrome/policies/managed/box-desktop.json
