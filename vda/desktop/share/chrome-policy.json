@@ -8,5 +8,10 @@
     "localhost:6901",
     "127.0.0.1:6901"
   ],
-  "CommandLineFlagSecurityWarningsEnabled": false
+  "CommandLineFlagSecurityWarningsEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PromotionsEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false
 }

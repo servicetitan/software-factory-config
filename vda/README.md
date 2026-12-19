@@ -54,7 +54,8 @@ the compositor, because tint2 gets true transparency only if one already runs.
 
 - amd64 only (KasmVNC and Chrome). On arm64 the install step does nothing.
 - Chrome's managed policy blocks cloud-metadata addresses, cluster-internal names and the viewer port.
-  It also sets `CommandLineFlagSecurityWarningsEnabled=false`, so the "unsupported command-line flag" bar never
+  It also turns off the sign-in button and prompts (`BrowserSignin=0`, `SyncDisabled`), promotions, the default-browser
+  prompt and metrics reporting, so a demo shows no bubbles. It sets `CommandLineFlagSecurityWarningsEnabled=false`, so the "unsupported command-line flag" bar never
   shows when `--no-sandbox` is in use. In a box, user namespaces work and Chrome keeps its sandbox.
 - picom's own corner rounding leaks X memory, so it is off; `box-round` shapes window frames instead.
 - tint2 forks its menu-bar helper and that child closes every file descriptor up to `RLIMIT_NOFILE`. A container's limit is
