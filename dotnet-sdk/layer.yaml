@@ -16,6 +16,10 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
   # sf/base has no libicu (and a step can't apt-get as the box user), so .NET runs in invariant-culture mode.
   DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+  # In invariant mode .NET refuses to create any culture but the invariant one, and `dotnet new` then prints ~40 warnings
+  # ("Locale 'fr' does not match any known cultures") while it reads its template localizations. Allowing cultures by name
+  # (they still format as invariant) silences them.
+  DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY: "false"
 steps:
   # install.sh looks the version up in Microsoft's release metadata, takes the sha512 from there, and fails if the
   # version isn't listed or the download doesn't match. Steps run as the box user: it installs in $HOME/.dotnet.
