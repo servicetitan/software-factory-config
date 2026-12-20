@@ -11,6 +11,9 @@ path, home, given = sys.argv[1], sys.argv[2], dict(a.split("=", 1) for a in sys.
 doc = yaml.safe_load(open(path))
 layer_dir = os.environ.get("LAYER_PATH") or os.path.dirname(os.path.abspath(path))  # LAYER_PATH: where the layer is mounted where it runs
 inputs = {i["name"]: i for i in doc.get("inputs") or []}
+for name in inputs:  # sf publish refuses any other input name, so a layer CI passed would still fail to publish
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        sys.exit(f"input {name}: input names are lowercase letters, digits and _, starting with a letter (sf publish refuses others)")
 for k in given:
     if k not in inputs:
         sys.exit(f"{k} is not an input of {doc['name']} ({', '.join(inputs) or 'it has none'})")

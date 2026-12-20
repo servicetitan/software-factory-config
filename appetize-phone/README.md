@@ -15,16 +15,16 @@ layers:
   - sf/vda:<tag>
   - name: sf/appetize-phone:<tag>
     with:
-      publicKey: <the part after appetize.io/embed/>   # required
+      public_key: <the part after appetize.io/embed/>   # required
       # device: iphone16pro      # default
-      # osVersion: "26.0"        # default
+      # os_version: "26.0"       # default
 ```
 
 | Input | Type | Default | Meaning |
 |---|---|---|---|
-| `publicKey` | string, **required** | none | The Appetize public key: the last part of the share link `appetize.io/embed/<publicKey>`. A public link, not a secret. 10-64 letters and digits. |
+| `public_key` | string, **required** | none | The Appetize public key: the last part of the share link `appetize.io/embed/<public_key>`. A public link, not a secret. 10-64 letters and digits. |
 | `device` | string | `iphone16pro` | Appetize device id. Lowercase letters and digits. |
-| `osVersion` | string | `26.0` | iOS version of that device (`26.0`, `18.4`). |
+| `os_version` | string | `26.0` | iOS version of that device (`26.0`, `18.4`). |
 
 The inputs are checked when the layer is applied; a value that is not a plain token fails the step.
 
@@ -38,7 +38,7 @@ box-emulator status    # "open (iphone16pro, iOS 26.0)" or "closed"; exit code 1
 
 `open` needs the desktop to be running (`box-desktop status`). It starts `box-chrome` in app mode, with its own Chrome
 profile (`~/.desktop/emulator-ios`), on the right side of the screen, 980 px tall and as wide as an iPhone 16 Pro screen. The
-page is `https://appetize.io/embed/<publicKey>?device=<device>&osVersion=<osVersion>&scale=auto&autoplay=true&centered=both&toolbar=false`.
+page is `https://appetize.io/embed/<public_key>?device=<device>&osVersion=<os_version>&scale=auto&autoplay=true&centered=both&toolbar=false`.
 The stream takes a few seconds to start. Chrome decodes it in software, so give the box a CPU share (about one core).
 
 Optional environment variables for `open`: `BOX_EMULATOR_HEIGHT` (window height, default 980), `BOX_EMULATOR_SIZE`
@@ -67,5 +67,5 @@ sf publish -f appetize-phone/layer.yaml --tag <tag> --visibility public
 `tests/appetize-phone/smoke.sh` runs in the `sf/vda` test image after `run-layer.py` applied this layer's own steps: the
 command is on `PATH`, `open` fails without a desktop, then with a desktop it opens the Chrome window with the URL built from
 the inputs, `status` and `close` agree, a screenshot is taken, and odd input values are refused. CI
-(`.github/workflows/appetize-phone.yml`) also checks that `publicKey` is required. It does not check the live stream: that
+(`.github/workflows/appetize-phone.yml`) also checks that `public_key` is required. It does not check the live stream: that
 needs the network and an Appetize session.

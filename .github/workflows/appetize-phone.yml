@@ -29,13 +29,13 @@ jobs:
         run: |
           mkdir -m 777 out
           LAYER_PATH=/opt/sf/layers/sf/appetize-phone python3 tests/appetize-phone/run-layer.py appetize-phone/layer.yaml /home/box \
-            publicKey=${KEY} > /tmp/apply.sh
+            public_key=${KEY} > /tmp/apply.sh
           docker run --rm -v /tmp/apply.sh:/apply.sh:ro -v "$PWD/appetize-phone:/opt/sf/layers/sf/appetize-phone:ro" \
             -v "$PWD/tests/appetize-phone:/test:ro" -v "$PWD/out:/out" sf-vda-test \
             bash -c '. /apply.sh && /test/smoke.sh ${{ env.KEY }} iphone16pro 26.0 /out'
       - name: A required input is required
         run: |
-          if python3 tests/appetize-phone/run-layer.py appetize-phone/layer.yaml /home/box >/dev/null 2>&1; then echo "publicKey should be required"; exit 1; fi
+          if python3 tests/appetize-phone/run-layer.py appetize-phone/layer.yaml /home/box >/dev/null 2>&1; then echo "public_key should be required"; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
