@@ -5,15 +5,15 @@ schemaVersion: 1.1.0
 kind: Layer
 name: sf/appetize-phone
 inputs:
-  - name: publicKey
+  - name: public_key
     type: string
     required: true
-    description: "The Appetize public key of the app to show: the last part of its share link, appetize.io/embed/<publicKey>. A public link, not a secret."
+    description: "The Appetize public key of the app to show: the last part of its share link, appetize.io/embed/<public_key>. A public link, not a secret."
   - name: device
     type: string
     default: iphone16pro
     description: Appetize device id (iphone16pro, iphone15pro, ipad10thgeneration, ...).
-  - name: osVersion
+  - name: os_version
     type: string
     default: "26.0"
     description: iOS version of that device.
@@ -24,6 +24,6 @@ steps:
   - name: install
     run: >-
       install -D -m 0755 ${{ layer.path }}/box-emulator /home/box/.local/bin/box-emulator
-      && bash ${{ layer.path }}/configure.sh '${{ inputs.publicKey }}' '${{ inputs.device }}' '${{ inputs.osVersion }}'
+      && bash ${{ layer.path }}/configure.sh '${{ inputs.public_key }}' '${{ inputs.device }}' '${{ inputs.os_version }}'
   - name: check
     run: box-emulator --help >/dev/null && test -s /home/box/.config/box-emulator/env

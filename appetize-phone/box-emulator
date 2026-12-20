@@ -24,7 +24,7 @@ cmd="${1:-}"
 case "${cmd}" in
   open)
     command -v box-chrome >/dev/null || { echo "box-emulator: box-chrome not found; add sf/vda before sf/appetize-phone" >&2; exit 1; }
-    [ -n "${key}" ] || { echo "box-emulator: no Appetize public key (layer input publicKey)" >&2; exit 1; }
+    [ -n "${key}" ] || { echo "box-emulator: no Appetize public key (layer input public_key)" >&2; exit 1; }
     box-desktop status >/dev/null 2>&1 || { echo "box-emulator: the desktop is not running (box-desktop start)" >&2; exit 1; }
     if running; then echo "box-emulator: already open"; exit 0; fi
     width=$((height * ratio_num / ratio_den))
