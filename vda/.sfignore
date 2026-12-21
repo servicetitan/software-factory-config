@@ -1,0 +1,6 @@
+# Kept out of the published recipe (sf publish reads this file): a box takes at most 900 KiB of compiled profile and layer
+# files, and the README screenshots alone are about 2 MiB. The box needs only layer.yaml and desktop/.
+docs/
+test/
+tools/
+README.md
