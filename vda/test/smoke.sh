@@ -123,6 +123,8 @@ for _ in $(seq 1 200); do
   sleep 0.1
 done
 check chrome_window $win
+# The Claude Code skill the layer installs for the box user (who runs Claude): readable, with its frontmatter.
+head -2 "${HOME}/.claude/skills/vda-desktop/SKILL.md" 2>/dev/null | grep -qx 'name: vda-desktop'; check skill_installed $?
 # Chrome has its own title bar (tabs in it) and takes the buttons from the GTK theme.
 grep -q '"custom_chrome_frame":true' "${HOME}/.desktop/chrome/Default/Preferences" 2>/dev/null \
   && grep -q '"system_theme":1' "${HOME}/.desktop/chrome/Default/Preferences" 2>/dev/null; check chrome_own_frame_prefs $?
