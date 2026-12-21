@@ -8,12 +8,15 @@ env:
   DISPLAY: ":99"
 steps:
   # ffmpeg is what box-screenshot (and screen recordings) use to grab the display.
+  # apt and the installs under /usr and /etc need root: a step runs as the box user unless it says root: true.
   - name: tools
+    root: true
     run: >-
       apt-get update && apt-get install -y --no-install-recommends ffmpeg
       && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
   - name: desktop
-    run: bash ./desktop/install.sh
+    root: true
+    run: bash ${{ layer.path }}/desktop/install.sh
   # The Claude Code skill that tells Claude what the desktop offers. Claude runs as the box user with HOME=/home/box, and the
   # supervisor keeps HOME there for layer steps (and hands /home/box back to the box user after each step), so $HOME is right.
   # Only this layer writes under skills/vda-desktop, so it can never overlap another layer's files.
