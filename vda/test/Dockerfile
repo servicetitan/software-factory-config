@@ -20,6 +20,7 @@ RUN set -e; \
     apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*; \
     bash ./desktop/install.sh; \
+    install -D -m 0644 ./skill/SKILL.md "$HOME/.claude/skills/vda-desktop/SKILL.md"; chown -R 100:100 /home/box; \
     test -x /usr/bin/Xkasmvnc && test -x /usr/bin/google-chrome-stable \
     && command -v box-desktop box-screenshot box-chrome box-terminal xin
 

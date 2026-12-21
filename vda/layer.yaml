@@ -14,10 +14,17 @@ steps:
       && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
   - name: desktop
     run: bash ./desktop/install.sh
+  # The Claude Code skill that tells Claude what the desktop offers. Claude runs as the box user with HOME=/home/box, and the
+  # supervisor keeps HOME there for layer steps (and hands /home/box back to the box user after each step), so $HOME is right.
+  # Only this layer writes under skills/vda-desktop, so it can never overlap another layer's files.
+  - name: skill
+    run: >-
+      install -D -m 0644 ${{ layer.path }}/skill/SKILL.md "$HOME/.claude/skills/vda-desktop/SKILL.md"
   - name: check
     run: >-
       test -x /usr/bin/Xkasmvnc && test -x /usr/bin/google-chrome-stable
       && command -v box-desktop box-screenshot box-chrome box-terminal xin
+      && test -r "$HOME/.claude/skills/vda-desktop/SKILL.md"
 entrypoints:
   # Detached start, wait for it, then stay alive: the supervisor treats the entrypoint as healthy while it runs.
   - name: desktop
