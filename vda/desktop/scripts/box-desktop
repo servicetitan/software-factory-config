@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Start, stop and check the box desktop: KasmVNC display, Openbox, compositor, dock, menu bar.
 #   box-desktop start | wait [secs] | status | stop | restart
-# Opt-in, viewer on 127.0.0.1 only. Dock launchers are drop-ins in file-name order: the layer's
+# The viewer listens on 0.0.0.0 (the box's "desktop" site reaches it; BOX_DESKTOP_VIEWER_BIND=127.0.0.1 keeps it on
+# loopback). Dock launchers are drop-ins in file-name order: the layer's
 # apps.d and the profile's /opt/profile/desktop/apps.d. Icons are 48 px exactly.
 #
 # Start-up is event driven: nothing sleeps for a fixed time. Each piece waits for the signal it
@@ -13,6 +14,9 @@ NUM="${BOX_DESKTOP_DISPLAY_NUM:-99}"
 export DISPLAY=":${NUM}"
 GEOMETRY="${BOX_DESKTOP_GEOMETRY:-1920x1200}"
 VIEWER_PORT="${BOX_DESKTOP_VIEWER_PORT:-6901}"
+# The viewer's listen address. 0.0.0.0 so the box's "desktop" site (layer.yaml sites:) reaches it through the Site check;
+# 127.0.0.1 keeps it on loopback only.
+VIEWER_BIND="${BOX_DESKTOP_VIEWER_BIND:-0.0.0.0}"
 # The desktop background: the wallpaper image, scaled to fill the screen. BOX_DESKTOP_WALLPAPER=none turns the
 # image off, or names another image file. BOX_DESKTOP_BG is the plain colour used then (or if the file is missing).
 BG="${BOX_DESKTOP_BG:-#1c1e24}"
@@ -71,10 +75,10 @@ bring_up() {
   build_dock &
   # -publicIP: without it KasmVNC probes STUN servers the box cannot reach and
   #   never opens the viewer port. -AcceptSetDesktopSize=0: a viewer must not
-  #   resize the screen the agent is looking at. Loopback only, no password;
-  #   the box is the trust boundary.
+  #   resize the screen the agent is looking at. No password: the box's site is
+  #   behind Software Factory sign-in and the Site check.
   launch xvnc Xkasmvnc ":${NUM}" -geometry "${GEOMETRY}" -depth 24 \
-    -interface 127.0.0.1 -websocketPort "${VIEWER_PORT}" \
+    -interface "${VIEWER_BIND}" -websocketPort "${VIEWER_PORT}" \
     -httpd /usr/share/kasmvnc/www -SecurityTypes None -disableBasicAuth \
     -sslOnly=0 -publicIP 127.0.0.1 -FreeKeyMappings -AcceptSetDesktopSize=0 "${GLX_OFF[@]}"
   local i xpid="${LAUNCHED}"
@@ -172,7 +176,7 @@ case "${cmd}" in
       if [ "${p}" = picom ] && [ "${COMPOSITOR}" != 1 ]; then continue; fi
       if pgrep -x "${p}" >/dev/null; then echo "${p}: up"; else echo "${p}: down"; rc=1; fi
     done
-    viewer_up && echo "viewer: 127.0.0.1:${VIEWER_PORT}" || { echo "viewer: down"; rc=1; }
+    viewer_up && echo "viewer: ${VIEWER_BIND}:${VIEWER_PORT}" || { echo "viewer: down"; rc=1; }
     exit "${rc}"
     ;;
   _bring_up)
