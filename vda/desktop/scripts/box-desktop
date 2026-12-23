@@ -110,6 +110,12 @@ open(sys.argv[2], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(
   # Font rendering for toolkits that read X resources (GTK falls back to them with no
   # XSETTINGS daemon): grayscale anti-aliasing, light hinting, 96 dpi. Matches fontconfig.conf.
   printf 'Xft.antialias: 1\nXft.hinting: 1\nXft.hintstyle: hintslight\nXft.rgba: none\nXft.lcdfilter: lcdnone\nXft.dpi: 96\n' | xrdb -merge &
+  # One keycode per modifier keysym. The default keymap also puts Alt_L, Meta_L and Super_L on the virtual keys
+  # 204-206 (shifted level). A viewer that sends a key as a keysym alone (a Mac's Option) gets Shift+Alt on 204,
+  # the next Alt on 64; KasmVNC then forgets 204 and never releases it. Alt stays held: Space opens the window
+  # menu and typing stops reaching the window. Before openbox, so no window sees the old map.
+  xmodmap -e 'keycode 204 = NoSymbol' -e 'keycode 205 = NoSymbol' -e 'keycode 206 = NoSymbol' \
+    || echo "box-desktop: xmodmap failed; Alt may stick from a Mac viewer" >&2
   # Our own rc.xml and the MacLike theme (in /usr/share/themes): traffic-light buttons on
   # the left, light title bars. Rounded corners (macOS-style 10 px) via X SHAPE come right after,
   # not from picom, whose corner rounding leaks memory.

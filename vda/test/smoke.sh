@@ -2,7 +2,8 @@
 # Smoke test for the sf/vda layer. Run inside a box (or the test image) as the box user, desktop not started:
 #   smoke.sh [out-dir]          # out-dir gets the screenshots and results.txt (default /tmp/vda-smoke)
 # Checks: the desktop starts; the viewer answers HTTP 200, listens on 0.0.0.0 (the box's desktop site) and on loopback
-# only with BOX_DESKTOP_VIEWER_BIND=127.0.0.1; every process is up; a screenshot is not blank;
+# only with BOX_DESKTOP_VIEWER_BIND=127.0.0.1; keys sent through the viewer reach an xterm,
+# a click on a dock launcher opens it, and no key stays held; every process is up; a screenshot is not blank;
 # Chrome opens a window; idle CPU and idle RAM are measured and CPU stays under a threshold; start time too.
 # Thresholds (env, CI runners are slower than a box): MAX_VIEWER_S, MAX_PROCS_S, MAX_IDLE_CPU_PCT.
 # Prints one `key=value` line per measurement; exit 1 if any check fails.
@@ -91,6 +92,41 @@ fi
 ! grep -q STALE /tmp/desktop/tint2rc && grep -q '^launcher_item_app' /tmp/desktop/tint2rc && [ ! -e /tmp/desktop/tint2rc.new ]; check dock_rc_fresh $?
 ! grep -q 'did not start' /tmp/desktop/start.log; check display_wait $?
 box-desktop status >/dev/null; check box_desktop_status $?
+
+# --- keys from the viewer reach a window, and no key stays held ---------------------------------------------------
+# Each modifier keysym is on one keycode only (a second one is what made Alt stick from a Mac viewer).
+km="$(xmodmap -pke)"
+for sym in Alt_L Meta_L Super_L; do
+  n=$(grep -cw "${sym}" <<<"${km}")
+  [ "${n}" = 1 ]; check "one_keycode_${sym}" $? "${n} keycodes"
+done
+KEYS="$(dirname "$0")/vnc-keys.py"
+# Shift+Alt, then Alt again, as keysyms only: this sequence used to leave keycode 204 (Alt) held.
+r="$(python3 -I "${KEYS}" "${PORT}" d:ffe1 d:ffe9 u:ffe1 d:ffe9 u:ffe9 2>&1)"; check no_stuck_alt $? "${r}"
+# Typed through the viewer into a focused xterm, the command runs.
+rm -f "${OUT}/keys.txt"
+xterm -T vda-keys -geometry 80x10+200+200 & xterm_pid=$!
+xwin=1
+for _ in $(seq 1 100); do
+  tree="$(xwininfo -root -tree 2>/dev/null || true)"
+  if grep -q '"vda-keys"' <<<"${tree}"; then xwin=0; break; fi
+  sleep 0.1
+done
+sleep 1   # openbox focuses the new window
+r="$(python3 -I "${KEYS}" "${PORT}" "t:echo KEYS_OK_\$((6*7)) > ${OUT}/keys.txt\\n" 2>&1)"; held=$?
+for _ in $(seq 1 30); do [ -s "${OUT}/keys.txt" ] && break; sleep 0.1; done
+[ "${xwin}" = 0 ] && [ "${held}" = 0 ] && [ "$(cat "${OUT}/keys.txt" 2>/dev/null)" = KEYS_OK_42 ]
+check keys_reach_xterm $? "${r}; got '$(cat "${OUT}/keys.txt" 2>/dev/null)'"
+kill "${xterm_pid}" 2>/dev/null; wait "${xterm_pid}" 2>/dev/null
+# A click through the viewer on the dock's last launcher (the editor) opens it.
+geo="$(xwininfo -root -tree | awk '/"tint2"/ && $(NF-1) ~ /^[0-9]+x72/ {print $(NF-1), $NF}')"   # 224x72+0+0 +848+1114
+read -r dw dx dy <<<"$(sed -E 's/^([0-9]+)x[0-9]+\S* \+([0-9]+)\+([0-9]+)$/\1 \2 \3/' <<<"${geo}")"
+pkill -x mousepad 2>/dev/null
+r="$(python3 -I "${KEYS}" "${PORT}" "c:$(( dx + dw - 50 )),$(( dy + 36 ))" 2>&1)"; held=$?
+ed=1
+for _ in $(seq 1 100); do pgrep -x mousepad >/dev/null && { ed=0; break; }; sleep 0.1; done
+[ "${held}" = 0 ]; check launcher_click_opens_editor $(( ed | $? )) "dock '${geo}'; ${r}"
+pkill -x mousepad 2>/dev/null
 
 # --- idle CPU and RAM (after things settle) ----------------------------------------------------------------------
 sleep 3

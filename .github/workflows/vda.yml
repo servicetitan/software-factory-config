@@ -22,7 +22,7 @@ jobs:
                    vda/desktop/scripts/box-screenshot vda/desktop/scripts/box-terminal vda/test/smoke.sh; do
             bash -n "$f"
           done
-          python3 -m py_compile vda/desktop/scripts/box-round vda/desktop/scripts/box-active-app vda/desktop/scripts/xin
+          python3 -m py_compile vda/desktop/scripts/box-round vda/desktop/scripts/box-active-app vda/desktop/scripts/xin vda/test/vnc-keys.py
       - name: Build the layer on ubuntu:24.04 (sf/base's base)
         run: docker build -f vda/test/Dockerfile -t sf-vda-test .
       - name: Smoke test (as the box user)
