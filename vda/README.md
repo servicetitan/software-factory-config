@@ -18,14 +18,16 @@ a desktop you can open in a browser tab.
 ## What it is
 
 `sf/vda` installs a small, fast desktop and a few `box-*` commands. An agent or a person can see the screen, click, type
-and take screenshots. The viewer listens on `127.0.0.1:6901` only. Nothing listens on any other interface, and there is no
-password: the box is the trust boundary.
+and take screenshots. The viewer listens on `0.0.0.0:6901` and is the box's **Desktop** site,
+`https://desktop--<box>.<zone>/`: every profile that uses the layer gets it, with no line in the profile. There is no VNC
+password: the site is behind Software Factory sign-in and the Site check, which admits only members of the box's Workspace
+(only its owner for a private box). Set `BOX_DESKTOP_VIEWER_BIND=127.0.0.1` to keep the viewer on loopback.
 
 What is inside:
 
 | Piece | What it does |
 |---|---|
-| **KasmVNC** | The X server (display `:99`, 1920x1200) and the browser viewer, on `127.0.0.1:6901`. |
+| **KasmVNC** | The X server (display `:99`, 1920x1200) and the browser viewer, on `0.0.0.0:6901` (the box's Desktop site). |
 | **Openbox** | The window manager, with the `MacLike` theme (traffic-light buttons on the left). |
 | **tint2** | Two bars: a dock at the bottom centre, and a menu bar at the top with the focused app and the clock. |
 | **picom** | Soft, centred window shadows and a glass dock. |
@@ -96,7 +98,7 @@ Profile inputs have a `name` (lowercase), a `type` (`string`, `number`, `boolean
 ### 2. Start a box and open the viewer
 
 The layer's `desktop` entrypoint runs `box-desktop start`, waits until the desktop is ready, and then stays alive. So
-the desktop is up when the box is. To check from inside the box:
+the desktop is up when the box is. The box's sidebar lists a **Desktop** site. To check from inside the box:
 
 ```bash
 box-desktop status
@@ -135,16 +137,29 @@ Xkasmvnc: up
 picom: up
 openbox: up
 tint2: up
-viewer: 127.0.0.1:6901
+viewer: 0.0.0.0:6901
 ```
 
 `start` does nothing if the desktop already runs. `wait` exits with code 1 if the desktop is not ready in time.
 
 ### Open the viewer
 
-The viewer is on the box's loopback address, port `6901` (change it with `BOX_DESKTOP_VIEWER_PORT`). To open it from your
-own machine, forward that port to the box, then open `http://127.0.0.1:6901/` in a browser. For example, if you can reach
-the box's pod with `kubectl` (the names are placeholders; use whatever tunnel your setup gives you):
+The layer declares the viewer as a box site (`sites:` in `layer.yaml`), so every box with the layer has a **Desktop** site
+in its sidebar, at:
+
+```text
+https://desktop--<box-slug>.<zone>/?autoconnect=true&resize=scale
+```
+
+Open it signed in to Software Factory. The Site check admits members of the box's Workspace (only the owner for a private
+box); anyone else gets the sign-in or refusal page, never the desktop. `autoconnect=true` connects at once, and
+`resize=scale` fits the 1920x1200 screen to the tab (the screen size itself is fixed, `-AcceptSetDesktopSize=0`).
+
+A profile or another layer that also declares a site named `desktop`, or port `6901`, is refused at publish, `sf build` and
+box create, with an error naming both. Rename or drop the other site, or move the viewer with `BOX_DESKTOP_VIEWER_PORT`
+(the site still points at 6901, so a profile doing that should not rely on the Desktop site).
+
+Without the site (for example `BOX_DESKTOP_VIEWER_BIND=127.0.0.1`), forward the port instead:
 
 ```bash
 kubectl -n <namespace> port-forward pod/<box-pod> 6901:6901
@@ -198,7 +213,8 @@ All settings are environment variables. Set them where `box-desktop` runs (for e
 |---|---|---|
 | `BOX_DESKTOP_DISPLAY_NUM` | `99` | X display number. The scripts export `DISPLAY=:<num>`. |
 | `BOX_DESKTOP_GEOMETRY` | `1920x1200` | Screen size. A viewer cannot resize it (`-AcceptSetDesktopSize=0`). Also used by `box-screenshot` and `box-chrome`. |
-| `BOX_DESKTOP_VIEWER_PORT` | `6901` | The viewer's port, on `127.0.0.1`. |
+| `BOX_DESKTOP_VIEWER_PORT` | `6901` | The viewer's port. The Desktop site points at 6901. |
+| `BOX_DESKTOP_VIEWER_BIND` | `0.0.0.0` | The viewer's listen address. `127.0.0.1` keeps it on loopback (no Desktop site). |
 | `BOX_DESKTOP_WALLPAPER` | `/usr/local/share/box-desktop/wallpaper.jpg` | The background image, scaled to fill the screen. `none` turns it off; a path uses another image. A missing file falls back to the colour. |
 | `BOX_DESKTOP_BG` | `#1c1e24` | The plain background colour, used when there is no wallpaper. |
 | `BOX_DESKTOP_COMPOSITOR` | `1` | `0` skips picom: no shadows, an opaque dock, about 10 MiB less memory. |

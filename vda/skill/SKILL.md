@@ -109,4 +109,4 @@ Files land where you put them. `box-screenshot` with no argument uses `/workspac
 | A page is blocked (`ERR_BLOCKED_BY_ADMINISTRATOR`) | Chrome's policy blocks cloud-metadata addresses, cluster-internal names and `127.0.0.1:6901`. Use another URL. |
 | Typed text goes nowhere | Click the target first (`xin click X Y`), take a screenshot to confirm focus, then `xin type`. |
 
-The viewer (KasmVNC) listens on `127.0.0.1:6901` inside the box only. The user reaches it by port-forward; you do not need it.
+The viewer (KasmVNC) on port 6901 is the box's **Desktop** site (`https://desktop--<box-slug>.<zone>/?autoconnect=true&resize=scale`): the user watches and uses the same screen there, signed in to Software Factory. You do not need it; use `box-screenshot` and `xin`.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test for the sf/vda layer. Run inside a box (or the test image) as the box user, desktop not started:
 #   smoke.sh [out-dir]          # out-dir gets the screenshots and results.txt (default /tmp/vda-smoke)
-# Checks: the desktop starts; the viewer answers HTTP 200; every process is up; a screenshot is not blank;
+# Checks: the desktop starts; the viewer answers HTTP 200, listens on 0.0.0.0 (the box's desktop site) and on loopback
+# only with BOX_DESKTOP_VIEWER_BIND=127.0.0.1; every process is up; a screenshot is not blank;
 # Chrome opens a window; idle CPU and idle RAM are measured and CPU stays under a threshold; start time too.
 # Thresholds (env, CI runners are slower than a box): MAX_VIEWER_S, MAX_PROCS_S, MAX_IDLE_CPU_PCT.
 # Prints one `key=value` line per measurement; exit 1 if any check fails.
@@ -22,6 +23,10 @@ check() { # name ok(0/1) detail
 }
 now_ms() { echo $(( $(date +%s%N) / 1000000 )); }
 http() { curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:${PORT}/" || true; }
+# Whether something listens on <hex addr>:PORT (LISTEN), from /proc/net/tcp: e.g. 00000000 is 0.0.0.0, 0100007F 127.0.0.1.
+listens_on() { awk -v want="$(printf '%s:%04X' "$1" "${PORT}")" '$4 == "0A" && $2 == want {f=1} END{exit !f}' /proc/net/tcp; }
+# The first non-loopback IPv4 address of this host (the pod IP in a box), empty if none.
+pod_ip() { hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9.]+$' | grep -v '^127\.' | head -1; }
 procs_up() {
   pgrep -x Xkasmvnc >/dev/null && pgrep -x picom >/dev/null && pgrep -x openbox >/dev/null \
     && [ "$(pgrep -cx tint2)" -ge 2 ] && pgrep -f box-round >/dev/null && pgrep -f box-active-app >/dev/null
@@ -75,6 +80,13 @@ say "all_procs_up_ms=${procs_ms:-timeout}"
 [ -n "${viewer_ms}" ] && [ "${viewer_ms}" -le $(( MAX_VIEWER_S * 1000 )) ]; check viewer_http200 $? "${viewer_ms:-timeout}ms (max ${MAX_VIEWER_S}s)"
 [ -n "${procs_ms}" ] && [ "${procs_ms}" -le $(( MAX_PROCS_S * 1000 )) ]; check procs_up $? "${procs_ms:-timeout}ms (max ${MAX_PROCS_S}s)"
 box-desktop wait 30 >/dev/null; check box_desktop_wait $?
+# The box's "desktop" site reaches the viewer on the pod address, so it listens on every interface by default.
+listens_on 00000000; check viewer_listens_all_interfaces $? "0.0.0.0:${PORT}"
+ip="$(pod_ip)"
+if [ -n "${ip}" ]; then
+  code="$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://${ip}:${PORT}/" || true)"
+  [ "${code}" = 200 ]; check viewer_http200_on_pod_ip $? "http://${ip}:${PORT}/ -> ${code}"
+fi
 # The stale dock rc planted before the start was replaced, and the new one is complete (no .new left behind).
 ! grep -q STALE /tmp/desktop/tint2rc && grep -q '^launcher_item_app' /tmp/desktop/tint2rc && [ ! -e /tmp/desktop/tint2rc.new ]; check dock_rc_fresh $?
 ! grep -q 'did not start' /tmp/desktop/start.log; check display_wait $?
@@ -141,6 +153,11 @@ pgrep -x Xkasmvnc >/dev/null; [ $? -ne 0 ]; check stop $?
 BOX_DESKTOP_COMPOSITOR=0 box-desktop start >/dev/null
 BOX_DESKTOP_COMPOSITOR=0 box-desktop wait 30 >/dev/null; check nocompositor_wait $?
 BOX_DESKTOP_COMPOSITOR=0 box-desktop status >/dev/null; check nocompositor_status $?
+box-desktop stop; sleep 0.3
+# --- BOX_DESKTOP_VIEWER_BIND=127.0.0.1 keeps the viewer on loopback ---------------------------------------------------
+BOX_DESKTOP_VIEWER_BIND=127.0.0.1 box-desktop start >/dev/null
+BOX_DESKTOP_VIEWER_BIND=127.0.0.1 box-desktop wait 30 >/dev/null; check loopback_wait $?
+listens_on 0100007F && ! listens_on 00000000; check loopback_only $? "127.0.0.1:${PORT}, not 0.0.0.0"
 box-desktop stop; sleep 0.3
 [ "${fail}" = 0 ] && say "SMOKE OK" || say "SMOKE FAILED"
 exit "${fail}"
