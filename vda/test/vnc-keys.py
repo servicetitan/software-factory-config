@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Send key events to the desktop's viewer the way a browser viewer does, over its websocket, and report held keys.
+"""Send key and mouse events to the desktop's viewer the way a browser viewer does, over its websocket, and
+report held keys.
 
 usage: vnc-keys.py PORT STEP...
-  STEP is d:HEX (key down, keysym), u:HEX (key up), or t:TEXT (type TEXT; "\\n" is Return).
+  STEP is d:HEX (key down, keysym), u:HEX (key up), t:TEXT (type TEXT; "\\n" is Return), or c:X,Y (left click).
 Events carry only a keysym, no scancode, as a viewer sends them for keys it has no scancode for (a Mac's
 Option, for one). After the steps, while still connected, prints the X keycodes still held and exits 1 if any are.
 """
@@ -60,7 +61,12 @@ read(20); read(struct.unpack(">I", read(4))[0])  # ServerInit and the desktop na
 
 for step in steps:
     kind, arg = step.split(":", 1)
-    if kind == "t":
+    if kind == "c":
+        px, py = map(int, arg.split(","))
+        for mask in (0, 1, 0):                   # move, press, release the left button
+            # KasmVNC: U16 button mask and two S16 scroll deltas
+            send(struct.pack(">BHHHhh", 5, mask, px, py, 0, 0)); time.sleep(0.1)
+    elif kind == "t":
         for ch in arg.replace("\\n", "\n"):
             ks = 0xFF0D if ch == "\n" else ord(ch)
             key(1, ks); key(0, ks)
