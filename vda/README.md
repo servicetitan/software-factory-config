@@ -155,6 +155,10 @@ Open it signed in to Software Factory. The Site check admits members of the box'
 box); anyone else gets the sign-in or refusal page, never the desktop. `autoconnect=true` connects at once, and
 `resize=scale` fits the 1920x1200 screen to the tab (the screen size itself is fixed, `-AcceptSetDesktopSize=0`).
 
+Click the desktop to give it the keyboard. `box-desktop` leaves Alt, Meta and Super on one keycode each: with the
+default keymap's second Alt key, a Mac viewer's Option could leave Alt held on the server, so Space opened the window
+menu and typing stopped reaching windows. If keys still stop, `box-desktop stop && box-desktop start` resets the server.
+
 A profile or another layer that also declares a site named `desktop`, or port `6901`, is refused at publish, `sf build` and
 box create, with an error naming both. Rename or drop the other site, or move the viewer with `BOX_DESKTOP_VIEWER_PORT`
 (the site still points at 6901, so a profile doing that should not rely on the Desktop site).
